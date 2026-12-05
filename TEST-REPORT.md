@@ -1,4 +1,4 @@
-# Validation report — 2026-12-05
+# Validation report â€” 2026-12-05
 
 ## Environment and scope
 
