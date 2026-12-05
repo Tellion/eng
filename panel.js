@@ -32,7 +32,7 @@ byId('pairing').onsubmit = async event => {
     if (epoch !== viewEpoch) return;
     clearOutput();
     lastOutput = 'Server: '+result.label+'\nCentral URL: '+centralUrl+'\nSingle-use pairing code: '+result.code+
-      '\nExpires in 15 minutes. Keep this code private.\n\nOn the target ENG VPS run:\nbash ./panel-agent-install.sh --central '+centralUrl+'\nThen enter this pairing code when prompted.';
+      '\nExpires in 15 minutes. Keep this code private.\n\nOn the target NewDevs VPS run:\nbash ./panel-agent-install.sh --central '+centralUrl+'\nThen enter this pairing code when prompted.';
     byId('output').textContent=lastOutput;
     for(const id of ['download','copy','clear'])byId(id).disabled=false;
     byId('message').textContent='Pairing code created. Refresh servers after the VPS has joined.';
@@ -75,7 +75,7 @@ function updateFields() {
   byId('password-field').hidden = !needsPassword; byId('password').disabled = !needsPassword;
   byId('password').required = needsPassword;
   if (!needsPassword) byId('password').value = '';
-  byId('account-help').textContent = group ? 'One password account serves SSH, WebSocket, SSL/TLS and SlowDNS/DNSTT.' : 'Uses the existing ENG account manager for this protocol.';
+  byId('account-help').textContent = group ? 'One password account serves SSH, WebSocket, SSL/TLS and SlowDNS/DNSTT.' : 'Uses the existing NewDevs account manager for this protocol.';
 }
 function changeAccountSystem() {
   byId('password').value = ''; viewEpoch++; clearOutput();

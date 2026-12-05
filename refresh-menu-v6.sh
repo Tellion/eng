@@ -12,6 +12,7 @@ for dir in tlsmux payloadgate sshws dnstt-source; do
   [[ "$src/$dir" -ef "$dest/$dir" ]] || cp -a "$src/$dir" "$dest/"
 done
 ln -sfn "$dest/menu-v6.sh" /usr/local/bin/menu
+ln -sfn "$dest/menu-v6.sh" /usr/local/bin/newdevs-menu
 ln -sfn "$dest/menu-v6.sh" /usr/local/bin/frimps-v6-menu
 bash "$dest/install-maintenance-timer.sh"
 bash "$dest/install-health-monitor.sh"

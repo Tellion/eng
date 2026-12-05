@@ -24,7 +24,7 @@ class Unauthorized(Exception):
 def origin(value):
     parsed = urlsplit(value)
     if parsed.scheme != 'https' or not parsed.hostname or parsed.username or parsed.password or parsed.path not in ('', '/') or parsed.query or parsed.fragment:
-        raise ValueError('Use the central HTTPS origin, for example https://panel.vpnguruz.store:8445')
+        raise ValueError('Use the central HTTPS origin, for example https://panel.example.com:8445')
     port = parsed.port or 443
     if not 1 <= port <= 65535:
         raise ValueError('Invalid central port')

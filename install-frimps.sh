@@ -1,9 +1,24 @@
 #!/usr/bin/env bash
-# App-aligned Debian 12 installer. No unsupported transports or config exports.
+# NewDevs Debian 12 installer. No unsupported transports or config exports.
 set -euo pipefail
 [[ $EUID -eq 0 ]] || { echo 'Run as root' >&2; exit 1; }
 dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-[[ -f "$dir/install-v6.sh" ]] || { echo 'Clone the complete ENG repository before installing.' >&2; exit 1; }
+# A raw/process-substitution launch needs the rest of the runtime source first.
+if [[ ! -f "$dir/install-v6.sh" ]]; then
+ for tool in curl tar mktemp; do command -v "$tool" >/dev/null 2>&1 || { echo "Install $tool before running the NewDevs installer." >&2; exit 1; }; done
+ bootstrap_dir=$(mktemp -d "${TMPDIR:-/tmp}/newdevs-install.XXXXXX")
+ trap 'rm -rf -- "$bootstrap_dir"' EXIT
+ mkdir "$bootstrap_dir/source"
+ curl --fail --silent --show-error --location --retry 3 \
+  --output "$bootstrap_dir/source.tar.gz" \
+  https://codeload.github.com/Tellion/eng/tar.gz/refs/heads/main
+ tar --extract --gzip --file "$bootstrap_dir/source.tar.gz" --directory "$bootstrap_dir/source" \
+  --strip-components=1 --no-same-owner --no-same-permissions
+ [[ -s "$bootstrap_dir/source/install-frimps.sh" && -s "$bootstrap_dir/source/install-v6.sh" ]] || { echo 'Incomplete NewDevs source download.' >&2; exit 1; }
+ find "$bootstrap_dir/source" -maxdepth 1 -type f -name '*.sh' -exec chmod 755 {} +
+ bash "$bootstrap_dir/source/install-frimps.sh" "$@"
+ exit "$?"
+fi
 source /etc/os-release
 [[ $ID == debian && $VERSION_ID == 12 ]] || { echo 'Debian 12 is required.' >&2; exit 1; }
 for unit in frimps-openvpn-udp frimps-openvpn-tcp frimps-openvpn-gateway frimps-openvpn-stunnel frimps-openvpn-bshield frimps-openvpn-nat wg-quick@wg0 frimps-v6-wireguard-nat hysteria2-server zivpn frimps-slipstream frimps-dns-dispatch frimps-bhttp frimps-bhttp2 frimps-bhttp-mux frimps-bhttp-alt.socket frimps-hcr frimps-hcr-tls frimps-udp-custom frimps-socksip frimps-socksip-network; do
@@ -74,5 +89,5 @@ source "$dir/supported-services.sh"
 for unit in $ENG_SERVICE_UNITS; do
  systemctl is-active --quiet "$unit" && systemctl is-enabled --quiet "$unit" || { echo "services failed to start: $unit" >&2; exit 1; }
 done
-echo "Installation complete: $domain; SlowDNS: $ns. Create accounts with menu or the web panel."
+echo "NewDevs installation complete: $domain; SlowDNS: $ns. Create accounts with menu or the web panel."
 if [[ ${V6_NONINTERACTIVE:-0} != 1 ]]; then bash "$dir/offer-panel.sh"; fi

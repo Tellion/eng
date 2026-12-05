@@ -2,7 +2,7 @@
 set -uo pipefail
 dir="$(cd -- "$(dirname "$0")" && pwd)"
 while true; do
- printf '\nENG · SSH / SlowDNS / Hysteria 1 / Xray\n1) SSH accounts\n2) Hysteria 1 accounts\n3) Xray accounts\n4) Service health\n5) Connections\n6) Logs\n7) Check protocol updates\n8) Web panel setup\n0) Exit\n'
+ printf '\nNewDevs · SSH / SlowDNS / Hysteria 1 / Xray\n1) SSH accounts\n2) Hysteria 1 accounts\n3) Xray accounts\n4) Service health\n5) Connections\n6) Logs\n7) Check protocol updates\n8) Web panel setup\n0) Exit\n'
  read -r -p 'Select: ' choice || exit
  case "$choice" in
   1|2)
