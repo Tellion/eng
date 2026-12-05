@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ENG administration</title><link rel="stylesheet" href="/panel.css"><script src="/panel.js" defer></script></head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<aside class="sidebar" aria-label="Panel navigation">
+  <a class="brand" href="/" aria-label="ENG home"><span class="brand-mark">E</span><span>ENG<span class="brand-caption">SERVER MANAGER</span></span></a>
+  <div class="sidebar-section">WORKSPACE</div>
+  <nav><a href="#dashboard" class="nav-link"><span aria-hidden="true">▦</span><span class="nav-label">Overview</span></a><a href="#accounts" class="nav-link"><span aria-hidden="true">▤</span><span class="nav-label">Account management</span></a><a href="#results" class="nav-link"><span aria-hidden="true">≡</span><span class="nav-label">Operation results</span></a></nav>
+  <div class="sidebar-note"><span class="eyebrow" id="scope-label">ONE VPS. ONE WORKSPACE.</span><p>Manage your ENG accounts in one place.</p><span class="outline-tag">Administrator panel</span></div>
+  <div class="sidebar-footer">ENG administration<span>Private access · HTTPS</span></div>
+</aside>
+<main id="main">
+  <header class="topbar"><span class="breadcrumb">Workspace <span>/</span> Server management</span><button id="logout" class="button secondary small" hidden>Sign out</button></header>
+  <div class="page-heading"><div><span class="eyebrow accent">ENG CONTROL PANEL</span><h1 id="page-title">Your server, organized.</h1><p id="page-description">Accounts, connection details and service status.</p></div><span class="outline-tag security-tag">HTTPS access</span></div>
+  <form id="login" class="card login-card">
+    <div class="card-heading"><span class="section-number">01</span><div><h2>Welcome back</h2><p>Sign in to manage this VPS.</p></div></div>
+    <label>Administrator name<input id="admin" autocomplete="username" placeholder="Your administrator name" required></label>
+    <label>Password<input id="secret" type="password" autocomplete="current-password" placeholder="Enter your password" required></label>
+    <label id="otp-field" hidden>Authenticator code<input id="otp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="Six-digit code" disabled></label>
+    <button class="button primary">Sign in to workspace <span aria-hidden="true">→</span></button>
+    <p class="fine-print">Use your panel login, separate from your VPN accounts.</p>
+  </form>
+  <section id="workspace" hidden>
+    <section id="central-controls" class="card central-controls" hidden aria-label="Central server management">
+      <div class="server-toolbar"><label>Target VPS<select id="server"><option value="local">This VPS</option></select></label><button id="refresh-servers" class="button secondary">Refresh servers</button><button id="revoke-server" class="button ghost" disabled>Remove server access</button></div>
+      <details><summary>Add another VPS</summary><form id="pairing"><label>Server name<input id="server-name" maxlength="48" placeholder="e.g. Germany" required></label><button id="pair-server" class="button secondary">Generate pairing code</button></form><p class="fine-print">A code expires after 15 minutes and works once. Run panel-agent-install.sh on the target VPS and enter it there. This does not copy VPN accounts.</p></details>
+    </section>
+
+    <section id="dashboard" class="card dashboard-card" aria-labelledby="dashboard-title">
+      <div class="result-heading"><div><span class="eyebrow accent">SERVER OVERVIEW</span><h2 id="dashboard-title">Control center</h2><p id="dashboard-updated">Refresh to load server data.</p></div><button id="dashboard-refresh" class="button secondary">Refresh overview</button></div>
+      <div class="metric-grid">
+        <article><span>Managed accounts</span><strong id="metric-total">—</strong><small>Protocol identities</small></article>
+        <article><span>Active accounts</span><strong id="metric-active">—</strong><small>Based on expiry date</small></article>
+        <article><span>Expiring soon</span><strong id="metric-expiring">—</strong><small>Within 3 days · UTC</small></article>
+        <article><span>Expired</span><strong id="metric-expired">—</strong><small>Awaiting account cleanup</small></article>
+      </div>
+      <div class="system-grid"><div><span>Memory</span><strong id="metric-memory">—</strong><progress id="memory-progress" max="100" value="0" aria-label="Memory usage"></progress></div><div><span>Disk</span><strong id="metric-disk">—</strong><progress id="disk-progress" max="100" value="0" aria-label="Disk usage"></progress></div><div><span>1-minute load / CPUs</span><strong id="metric-load">—</strong><small id="metric-uptime">Uptime unavailable</small></div></div>
+      <p id="dashboard-error" role="status" aria-live="polite"></p>
+      <div class="account-toolbar"><label>Search accounts<input id="account-search" type="search" placeholder="Search by name or protocol"></label><label>Status<select id="account-filter"><option value="all">All accounts</option><option value="active">Active</option><option value="expiring">Expiring soon</option><option value="expired">Expired</option></select></label><button id="new-account" class="button primary">Create account</button></div>
+      <div class="account-table-wrap"><table class="account-table"><caption class="fine-print">Managed SSH, Hysteria 1 and Xray accounts. Active describes expiry, not an online connection.</caption><thead><tr><th scope="col">Account</th><th scope="col">Protocol</th><th scope="col">Expiry (UTC)</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead><tbody id="account-rows"></tbody></table></div>
+      <p id="account-count" class="fine-print"></p>
+    </section>
+    <div class="workspace-strip"><div><span class="strip-icon" aria-hidden="true">↔</span><span><strong>Connected to your ENG account tools</strong><small>The panel and terminal menu manage the same accounts.</small></span></div><button id="status" class="button secondary">Check service status <span aria-hidden="true">↗</span></button></div>
+    <div class="management-grid">
+      <section class="card account-card" aria-labelledby="account-title">
+        <div class="card-heading"><span class="section-number">01</span><div><h2 id="account-title">Account management</h2><p>Choose a service and the action you need.</p></div></div>
+        <form id="accounts"><div class="form-grid"><label>Account system<select id="protocol">
+<option value="ssh">SSH protocols</option><option value="hysteria1">Hysteria 1</option><option value="combined">Combined Xray accounts</option><option value="vless">VLESS</option><option value="vmess">VMess</option><option value="trojan">Trojan</option><option value="shadowsocks">Shadowsocks 2022</option>
+</select></label><label id="auth-field" hidden>Account authentication<select id="auth"><option value="ssh">Username and password</option></select></label></div>
+        <p id="account-help" class="context-note"></p>
+        <label>Operation<select id="action"><option value="list">List accounts</option><option value="create">Create account</option><option value="renew">Renew account</option><option value="delete">Delete account and its identities</option></select></label>
+        <div class="form-grid"><label id="name-field">Account name<input id="name" maxlength="32" pattern="[a-z0-9_][a-z0-9_-]{0,31}" autocomplete="off" placeholder="e.g. eddy"></label><label id="days-field">Validity (days)<input id="days" type="number" min="1" max="3650" value="30" required></label></div>
+        <label id="uuid-field" hidden>VLESS / VMess UUID<input id="uuid" autocomplete="off" maxlength="36" placeholder="Your chosen UUID"></label>
+<label id="sskey-field" hidden>Shadowsocks 2022 user key<input id="sskey" type="password" autocomplete="new-password" maxlength="24" placeholder="Base64-encoded 16-byte key"></label>
+<label id="password-field">Password<input id="password" type="password" autocomplete="new-password" maxlength="128" placeholder="Set the account password"></label>
+        <div class="form-footer"><span>Target: <strong id="target-name">This VPS</strong></span><button id="run" class="button primary">Run operation <span aria-hidden="true">→</span></button></div></form>
+      </section>
+      <aside class="guide-card" aria-label="Account guidance"><span class="eyebrow">QUICK GUIDE</span><h3>A clearer way to manage access.</h3>
+        <div class="guide-item"><span>01</span><div><h4>Choose your account</h4><p>SSH protocols share one section. Use your existing SSH username and password accounts.</p></div></div>
+        <div class="guide-item"><span>02</span><div><h4>Make your change</h4><p>Create, renew or remove accounts using the same ENG tools as your terminal.</p></div></div>
+        <div class="guide-item"><span>03</span><div><h4>Keep the details</h4><p>Review operation results before making another change.</p></div></div>
+        <div class="privacy-note">SSH passwords cannot be retrieved after creation. Keep your account credentials private.</div>
+      </aside>
+    </div>
+  </section>
+  <section id="results" class="card results-card" aria-labelledby="results-title">
+    <div class="result-heading"><div><span class="eyebrow">OPERATION OUTPUT</span><h2 id="results-title">Operation results</h2></div><div class="result-actions"><button id="copy" class="button secondary small" disabled>Copy</button><button id="download" class="button secondary small" disabled hidden>Download</button><button id="clear" class="button ghost small" disabled>Clear</button></div></div>
+    <p id="message" role="status" aria-live="polite">Sign in to begin.</p><pre id="output" tabindex="0" aria-label="Operation result"></pre>
+    <div class="result-footnote">Results from the selected operation appear here.</div>
+  </section>
+  <footer class="page-footer"><span>ENG Server Manager</span><span>Account changes apply immediately.</span></footer>
+</main></body></html>

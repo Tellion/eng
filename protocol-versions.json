@@ -1,0 +1,9 @@
+{
+  "checkedOn": "2026-12-05",
+  "xray": "v26.11.9",
+  "sing-box": "v1.14.7",
+  "dnstt": "v1.20260501.0",
+  "badvpn": "1.999.130",
+  "go": "go1.27.4",
+  "notes": "Stable releases checked against official upstreams. DNSTT and BadVPN already match the latest upstream tags. OpenSSH, Dropbear, Nginx and HAProxy use Debian 12 package/security updates. Hysteria 1 is served by sing-box's hysteria inbound, not Hysteria 2."
+}
