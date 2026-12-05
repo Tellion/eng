@@ -1,6 +1,8 @@
 [
   "activate-default-transports.sh",
+  "app-ssh-auth.py",
   "app-ssh-auth.sh",
+  "app-ssh-policy.py",
   "apply-aio-ssh-fixes.sh",
   "apply-bhttp-crisdev.sh",
   "apply-bhttp-port.sh",
@@ -56,6 +58,7 @@
   "socksip-audit.sh",
   "socksip-install.sh",
   "socksip-network.sh",
+  "ssh-account-types.py",
   "ssh-compare-audit.sh",
   "udp-custom-install.sh",
   "udp-routing-audit.sh",

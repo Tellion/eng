@@ -45,7 +45,7 @@ ListenAddress 127.0.0.1
 AddressFamily inet
 PidFile /run/frimps-sshd-backend.pid
 PasswordAuthentication yes
-PubkeyAuthentication yes
+PubkeyAuthentication no
 KbdInteractiveAuthentication no
 PermitEmptyPasswords no
 PermitRootLogin no
@@ -72,7 +72,7 @@ done
 ((keys > 0)) || { echo 'No existing OpenSSH host keys; no gateway change made.' >&2; exit 1; }
 chmod 600 "$config"
 if [[ -f /etc/ssh/frimps-app-policy.conf ]]; then
-  printf '\n# ENG app certificate policy include\nMatch all\nInclude /etc/ssh/frimps-app-policy.conf\n' >> "$config"
+  printf '\n# NewDevs password account policy include\nMatch all\nInclude /etc/ssh/frimps-app-policy.conf\n' >> "$config"
 fi
 /usr/sbin/sshd -t -f "$config"
 cat > "$backend_unit" <<EOF

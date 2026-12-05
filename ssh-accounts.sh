@@ -65,19 +65,12 @@ slowdns_public_ipv4() {
 commit() { local temp; temp="$(mktemp "$state_dir/.ssh-users.XXXXXX")"; printf '%s\n' "$1" > "$temp"; chmod 600 "$temp"; mv -f "$temp" "$store"; }
 managed() { jq -e --arg name "$1" '.[] | select(.name == $name)' "$store" >/dev/null; }
 
-retire_app_credentials() {
-  [[ -s /etc/frimps-app-auth/devices.json || -e /etc/ssh/frimps-app-keys/"$1" ]] || return 0
-  local helper
-  helper="$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")/app-ssh-auth.py"
-  [[ -f "$helper" ]] || { echo 'App credential manager is missing; account deletion stopped.' >&2; return 1; }
-  python3 "$helper" purge "$1" --from-account-manager
-}
 delete_system_account() {
   local name="$1" account_uid attempt
   valid_user "$name" || { echo 'Invalid managed username.' >&2; return 1; }
   account_uid="$(account_uid_by_name "$name")" || {
     local lookup_status=$?
-    if [[ $lookup_status -eq 3 ]]; then retire_app_credentials "$name"; return $?; fi
+    if [[ $lookup_status -eq 3 ]]; then return 0; fi
     return 1
   }
   [[ $account_uid =~ ^[0-9]+$ ]] || return 1
@@ -87,7 +80,6 @@ delete_system_account() {
   # Disable new logins before closing this account's existing sessions.
   usermod -L "$name" || return 1
   chage -E 0 "$name" || return 1
-  retire_app_credentials "$name" || return 1
   pkill -TERM -u "$account_uid" 2>/dev/null || true
   for attempt in {1..20}; do
     pgrep -u "$account_uid" >/dev/null || break
@@ -101,34 +93,23 @@ delete_system_account() {
 }
 
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-# The account lock also serializes certificate metadata writers.
-typed_store="$(python3 "$script_dir/ssh-account-types.py" "$store")" || die 'cannot safely determine account types'
-certificate_account() { jq -e --arg name "$1" '.[] | select(.name == $name and .accountType == "certificate")' <<<"$typed_store" >/dev/null; }
-account_rows() { jq --arg kind "$1" '[.[] | select(.accountType == $kind)]' <<<"$typed_store"; }
-
+sync_password_policy() { python3 "$script_dir/password-accounts-policy.py" --state-dir "$state_dir" --account-lock-held; }
 case "$action" in
-  list) account_rows password | jq -r '.[] | [.name, .expiresAt] | @tsv'; exit 0 ;;
-  list-certificate) account_rows certificate | jq -r '.[] | [.name, .expiresAt] | @tsv'; exit 0 ;;
-  choose-delete|choose-delete-certificate)
-    kind=password; delete_action=delete
-    if [[ $action == choose-delete-certificate ]]; then kind=certificate; delete_action=delete-certificate; fi
-    mapfile -t names < <(account_rows "$kind" | jq -r '.[].name')
-    ((${#names[@]})) || die "no managed $kind accounts"
+  list) jq -r '.[] | [.name, .expiresAt] | @tsv' "$store"; exit 0 ;;
+  choose-delete)
+    mapfile -t names < <(jq -r '.[].name' "$store")
+    ((${#names[@]})) || die 'no managed SSH accounts'
     for index in "${!names[@]}"; do printf '  [%02d] %s\n' "$((index+1))" "${names[$index]}"; done
     printf '  [00] Back\n'
-    read -r -p '  ► Select account: ' selection || exit 0
-    [[ $selection =~ ^[0-9]{1,9}$ ]] || { echo 'Invalid selection. Returning to SSH menu.'; exit 0; }
+    read -r -p 'Select account: ' selection || exit 0
+    [[ $selection =~ ^[0-9]{1,9}$ ]] || die 'invalid selection'
     selection=$((10#$selection))
     ((selection == 0)) && exit 0
-    ((selection >= 1 && selection <= ${#names[@]})) || { echo 'Invalid selection. Returning to SSH menu.'; exit 0; }
-    if [[ $delete_action == delete-certificate ]]; then
-      read -r -p 'Delete certificate account and ALL its identities on this VPS? [y/N] ' confirm || exit 0
-      [[ $confirm =~ ^[Yy]$ ]] || exit 0
-    fi
-    exec "$0" "$delete_action" "${names[$((selection-1))]}"
+    ((selection >= 1 && selection <= ${#names[@]})) || die 'invalid selection'
+    exec "$0" delete "${names[$((selection-1))]}"
     ;;
-  create|create-certificate|renew|renew-certificate|delete|delete-certificate|cleanup) ;;
-  *) die "unsupported action (use create, renew, delete, list, choose-delete, certificate variants, or cleanup)" ;;
+  create|renew|password|delete|cleanup) ;;
+  *) die 'unsupported action (use create, renew, password, delete, list, choose-delete, or cleanup)' ;;
 esac
 
 if [[ "$action" == "cleanup" ]]; then
@@ -140,21 +121,14 @@ if [[ "$action" == "cleanup" ]]; then
       echo "Could not delete expired account $expired; retained its managed record." >&2
     fi
   done < <(jq -r --arg today "$today" '.[] | select(.expiresAt < $today) | .name' "$store")
+  sync_password_policy
   exit 0
 fi
 
 valid_user "$user" || die "invalid username"
 case "$action" in
-  renew|delete) if certificate_account "$user"; then die 'certificate account: use App Certificate Accounts; ordinary SSH management cannot modify it'; fi ;;
-  renew-certificate|delete-certificate) certificate_account "$user" || die 'not a certificate account; use SSH Account Management' ;;
-esac
-case "$action" in
-  create|create-certificate)
+  create)
     valid_days "$days" || die "days must be a positive integer"
-    if [[ $action == create ]]; then
-      reserved_kind="$(python3 "$script_dir/ssh-account-types.py" "$store" --name "$user")" || die 'cannot safely determine account type'
-      [[ $reserved_kind != certificate ]] || die 'name belongs to a certificate identity; use App Certificate Accounts'
-    fi
     managed "$user" && die "account already managed by v6"
     if account_uid_by_name "$user" >/dev/null; then
       die "a Linux user with this name already exists"
@@ -162,11 +136,7 @@ case "$action" in
       lookup_status=$?
       [[ $lookup_status -eq 3 ]] || die "Linux account lookup failed"
     fi
-    if [[ $action == create-certificate ]]; then
-      password="$(openssl rand -hex 48)"
-    else
-      read -r -p "Password for $user: " password
-    fi
+    if [[ -t 0 ]]; then read -r -s -p "Password for $user: " password; printf '\n' >&2; else IFS= read -r password; fi
     [[ -n "$password" ]] || die "empty passwords are not allowed"
     expiry="$(date -u -d "+$days days" +%F)"
     hash="$(printf '%s' "$password" | openssl passwd -6 -stdin)"
@@ -175,12 +145,11 @@ case "$action" in
       userdel -r "$user" || true
       die "account creation failed and was rolled back"
     fi
-    account_type=password; [[ $action != create-certificate ]] || account_type=certificate
-    commit "$(jq --arg name "$user" --arg expiry "$expiry" --arg kind "$account_type" '. + [{name:$name,expiresAt:$expiry,accountType:$kind}]' "$store")"
-    if [[ $action == create-certificate ]]; then
-      unset password hash
-      echo "Created certificate account identity: $user (no customer password)."
-      exit 0
+    commit "$(jq --arg name "$user" --arg expiry "$expiry" '. + [{name:$name,expiresAt:$expiry,accountType:"password"}]' "$store")"
+    if ! sync_password_policy; then
+      userdel -r "$user" || true
+      commit "$(jq --arg name "$user" '[.[] | select(.name != $name)]' "$store")"
+      die 'password-only SSH policy failed; account creation was rolled back'
     fi
     domain="$(jq -r '.primaryDomain // empty' "$state_dir/routes.json")"
     slowdns_ns='Not configured'; [[ -r "$state_dir/service-options.env" ]] && source "$state_dir/service-options.env" && slowdns_ns="${V6_SLOWDNS_NS:-$slowdns_ns}"
@@ -201,7 +170,7 @@ case "$action" in
     printf '%b══════════════════════════════════════════════════════════════%b\n' "$GREEN" "$NC"
     unset password hash
     ;;
-  renew|renew-certificate)
+  renew)
     valid_days "$days" || die "days must be a positive integer"
     managed "$user" || die "account is not v6-managed"
     today="$(date -u +%F)"; current="$(jq -r --arg name "$user" '.[] | select(.name == $name) | .expiresAt' "$store")"
@@ -210,14 +179,25 @@ case "$action" in
     chage -E "$expiry" "$user"
     commit "$(jq --arg name "$user" --arg expiry "$expiry" 'map(if .name == $name then .expiresAt=$expiry else . end)' "$store")"
     ;;
-  delete|delete-certificate)
+  password)
+    managed "$user" || die 'account is not v6-managed'
+    account_uid="$(account_uid_by_name "$user")" || die 'managed Linux account is missing'
+    ((account_uid >= 1000 && account_uid != 65534)) || die 'system accounts cannot be VPN users'
+    if [[ -t 0 ]]; then read -r -s -p "New password for $user: " password; printf '\n' >&2; else IFS= read -r password; fi
+    [[ -n "$password" ]] || die 'empty passwords are not allowed'
+    sync_password_policy || die 'password-only SSH policy failed; password was not changed'
+    hash="$(printf '%s' "$password" | openssl passwd -6 -stdin)"
+    usermod -p "$hash" "$user"
+    unset password hash
+    ;;
+  delete)
     managed "$user" || die "account is not v6-managed"
     delete_system_account "$user" || die "could not delete account; its managed record was retained"
     commit "$(jq --arg name "$user" '[.[] | select(.name != $name)]' "$store")"
+    sync_password_policy
     ;;
 esac
 case "$action" in
-  renew-certificate|delete-certificate) echo "Certificate account ${action%-certificate} completed: $user" ;;
   create) ;;
   *) echo "SSH account $action completed: $user" ;;
 esac

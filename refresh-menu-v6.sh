@@ -7,6 +7,7 @@ for file in "$src"/*.sh "$src"/*.py; do [[ "$file" -ef "$dest/${file##*/}" ]] ||
 for file in protocol-versions.json retired-entrypoints.json; do
  [[ "$src/$file" -ef "$dest/$file" ]] || install -m 644 "$src/$file" "$dest/"
 done
+python3 "$dest/password-accounts-policy.py"
 python3 "$dest/retire-unsupported-runtime.py" --apply
 for dir in tlsmux payloadgate sshws dnstt-source; do
   [[ "$src/$dir" -ef "$dest/$dir" ]] || cp -a "$src/$dir" "$dest/"

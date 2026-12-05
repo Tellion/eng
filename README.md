@@ -32,8 +32,10 @@ Point your server domain to the VPS IP and delegate the SlowDNS domain with an N
 | Xray VLESS / VMess / Trojan gRPC | TCP 443 TLS, HTTP/2 |
 | Shadowsocks 2022 | TCP 8388 |
 | SlowDNS / DNSTT | UDP 53 |
-| Hysteria 1 | UDP 20000–50000 |
+| Hysteria 1 | UDP 20000â€“50000 |
 | BadVPN | TCP 7300, localhost only |
 | Optional web panel | HTTPS 8445 |
+
+SSH and SlowDNS accounts use your chosen username and password only. Change an SSH password through the SSH accounts menu.
 
 Menu: `menu` or `newdevs-menu`.
