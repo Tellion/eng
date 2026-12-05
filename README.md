@@ -12,7 +12,6 @@ bash <(curl -fsSL https://raw.githubusercontent.com/Tellion/eng/main/install-fri
 For a downloaded archive, extract it and run:
 
 ```bash
-chmod +x *.sh
 bash ./install-frimps.sh
 ```
 
@@ -53,3 +52,9 @@ Or run `menu` and choose **8 — Web Panel Setup / Retry**.
 Choose your administrator name and a password of 4–256 characters. The installer displays the panel URL and login after successful installation. Root can view them again with **9 — Web Panel Login Details**. The saved password is stored in a separate root-only file.
 
 Open `https://YOUR_DOMAIN:8445` and allow TCP **8445** in your provider firewall. To change the login, run the panel installer with `--reset-password`.
+
+## Source folders
+
+`setup/` installation and routing; `menu/` terminal menus; `protocols/` SSH, SlowDNS, Hysteria and Xray; `panel/` web panel; `maintenance/` health and cleanup; `lib/` shared helpers; `config/` manifests; `gateways/` gateway source code.
+
+Run the top-level installer. It prepares the grouped sources automatically and keeps installed service paths unchanged.
