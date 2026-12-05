@@ -39,6 +39,9 @@ func xrayTarget(request []string) string {
 	if strings.HasPrefix(u.Path, "/vless-xhttp/") {
 		return xrayRoutes["/vless-xhttp"]
 	}
+	if strings.HasPrefix(u.Path, "/vless-enc-xhttp/") {
+		return xrayRoutes["/vless-enc-xhttp"]
+	}
 	return ""
 }
 

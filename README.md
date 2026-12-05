@@ -46,7 +46,7 @@ Point your server domain to the VPS IP and delegate the SlowDNS domain with an N
 | BadVPN | TCP 7300, localhost only |
 | Optional web panel | HTTPS 8445 |
 
-Current upstream Xray clients reject public VLESS without TLS or VLESS encryption. Use TLS or REALITY with those clients; port-80 VLESS remains available for compatible clients.
+VLESS also has encrypted port-80 WebSocket, HTTPUpgrade and XHTTP links labelled **VLESS-ENCRYPTION**. These work with current Xray clients while keeping your chosen UUID. The installer generates a separate encryption key pair once and preserves it on updates. Existing TLS, REALITY and older port-80 links remain available; current Xray clients require the encrypted links when using public port 80.
 
 SSH and SlowDNS accounts use your chosen username and password only. Change an SSH password through the SSH accounts menu.
 

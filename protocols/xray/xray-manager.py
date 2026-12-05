@@ -34,7 +34,35 @@ TRANSPORTS = (
     ('vmess', 'grpc', '/vmess-grpc', 13109),
     ('trojan', 'grpc', '/trojan-grpc', 13110),
 )
+ENCRYPTED_TRANSPORTS = (
+    ('vless', 'ws', '/vless-enc-ws', 13111),
+    ('vless', 'httpupgrade', '/vless-enc-upgrade', 13112),
+    ('vless', 'xhttp', '/vless-enc-xhttp', 13113),
+)
 BEGIN, END = '# BEGIN ENG XRAY', '# END ENG XRAY'
+
+
+def transports(settings):
+    return TRANSPORTS + (ENCRYPTED_TRANSPORTS if settings.get('vlessEncryption') else ())
+
+
+def encrypted_path(path):
+    return path.startswith('/vless-enc-')
+
+
+def transport_tls_modes(protocol, network, path):
+    return [False] if encrypted_path(path) else tls_modes(protocol, network)
+
+
+def create_vless_encryption(binary):
+    output = subprocess.check_output([binary, 'vlessenc'], text=True, timeout=30)
+    pair = {}
+    for name, value in re.findall(r'"(decryption|encryption)"\s*:\s*"([^"\r\n]+)"', output):
+        pair.setdefault(name, value)
+    for name, mode in [('decryption', '600s'), ('encryption', '0rtt')]:
+        if not re.fullmatch(r'mlkem768x25519plus\.native\.' + mode + r'\.[A-Za-z0-9_-]{43}', pair.get(name, '')):
+            raise ValueError('Cannot read a matching Xray VLESS Encryption key pair')
+    return pair
 
 
 def load(path, default=None):
@@ -66,7 +94,7 @@ def active(user, today=None):
 
 def configuration(settings, accounts):
     inbounds = []
-    for protocol, network, path, port in TRANSPORTS:
+    for protocol, network, path, port in transports(settings):
         users = [dict(email=u['name'], **({'password': u['password']} if protocol == 'trojan'
                  else {'id': u['uuid'], **({'alterId': 0} if protocol == 'vmess' else {})}))
                  for u in accounts[protocol] if active(u)]
@@ -74,8 +102,9 @@ def configuration(settings, accounts):
                   {'ws': 'wsSettings', 'httpupgrade': 'httpupgradeSettings', 'xhttp': 'xhttpSettings', 'grpc': 'grpcSettings'}[network]:
                   ({'serviceName': path.lstrip('/'), 'multiMode': False} if network == 'grpc'
                    else {'path': path, **({'mode': 'auto'} if network == 'xhttp' else {})})}
-        inbounds.append({'tag': protocol + '-' + network, 'listen': '127.0.0.1', 'port': port,
-                         'protocol': protocol, 'settings': {'clients': users, **({'decryption': 'none'} if protocol == 'vless' else {})},
+        encrypted = encrypted_path(path)
+        inbounds.append({'tag': protocol + '-' + network + ('-encrypted' if encrypted else ''), 'listen': '127.0.0.1', 'port': port,
+                         'protocol': protocol, 'settings': {'clients': users, **({'decryption': settings['vlessEncryption']['decryption'] if encrypted else 'none'} if protocol == 'vless' else {})},
                          'streamSettings': stream})
     r = settings['reality']
     inbounds.append({'tag': 'vless-reality', 'listen': '127.0.0.1', 'port': 13107, 'protocol': 'vless',
@@ -121,7 +150,7 @@ def render(state, binary):
     config = configuration(settings, accounts_at(state))
     validate_config(binary, config, state)
     atomic(state / 'xray.json', config)
-    atomic(state / 'xray-routes.json', {path: f'127.0.0.1:{port}' for _, network, path, port in TRANSPORTS if network != 'grpc'})
+    atomic(state / 'xray-routes.json', {path: f'127.0.0.1:{port}' for _, network, path, port in transports(settings) if network != 'grpc'})
 
 
 def strip_overlay(text):
@@ -144,10 +173,10 @@ def overlay_haproxy(text, settings):
     return text
 
 
-def overlay_nginx(text):
+def overlay_nginx(text, settings=None):
     text = strip_overlay(text)
     lines = []
-    for _, network, path, port in TRANSPORTS:
+    for _, network, path, port in transports(settings or {}):
         if network == 'grpc':
             lines.append(f'''    location ^~ {path}/ {{
         grpc_pass grpc://127.0.0.1:{port};
@@ -158,7 +187,7 @@ def overlay_nginx(text):
         client_max_body_size 0;
     }}''')
             continue
-        locations = [f'= {path}'] + ([f'^~ {path}/'] if path == '/vless-xhttp' else [])
+        locations = [f'= {path}'] + ([f'^~ {path}/'] if network == 'xhttp' else [])
         for location in locations:
             lines.append(f'''    location {location} {{
         proxy_pass http://127.0.0.1:{port};
@@ -185,7 +214,7 @@ def decorate(state):
         return
     settings = load(state / 'xray-settings.json')
     atomic(state / 'haproxy-443.cfg', overlay_haproxy((state / 'haproxy-443.cfg').read_text(), settings))
-    atomic(state / 'nginx-main-tls.conf', overlay_nginx((state / 'nginx-main-tls.conf').read_text()))
+    atomic(state / 'nginx-main-tls.conf', overlay_nginx((state / 'nginx-main-tls.conf').read_text(), settings))
     metadata(state)
 
 
@@ -193,9 +222,10 @@ def metadata(state):
     if not (state / 'xray-settings.json').exists() or not (state / 'backends.json').exists():
         return
     data = load(state / 'backends.json')
+    settings = load(state / 'xray-settings.json')
     rows = [r for r in data['publicRoutes'] if r.get('owner') != 'eng-xray']
-    for protocol, network, path, port in TRANSPORTS:
-        for tls in tls_modes(protocol, network):
+    for protocol, network, path, port in transports(settings):
+        for tls in transport_tls_modes(protocol, network, path):
             rows.append(dict(owner='eng-xray', transport=('tls-grpc' if network == 'grpc' else 'tls-http') if tls else 'plain-http',
                              path=path, backend=f'xray-{protocol}-{network}:{port}', publicPort=443 if tls else 80))
     data['publicRoutes'] = rows
@@ -222,10 +252,10 @@ def links(settings, protocol, user):
         credential = quote(SS_METHOD + ':' + ss['serverKey'] + ':' + user['password'], safe='')
         yield f'ss://{credential}@{settings["domain"]}:{ss["port"]}#ENG-{quote(user["name"])}-SS2022-TCP'
         return
-    for proto, network, path, _ in TRANSPORTS:
+    for proto, network, path, _ in transports(settings):
         if proto != protocol:
             continue
-        for tls in tls_modes(protocol, network):
+        for tls in transport_tls_modes(protocol, network, path):
             host = settings.get('tlsDomain', settings['domain']) if tls else settings['domain']
             port = 443 if tls else 80
             label = f'ENG-{user["name"]}-{protocol}-{network}-' + ('TLS' if tls else 'NTLS')
@@ -243,7 +273,7 @@ def links(settings, protocol, user):
                     query.pop('path')
                     query.update(serviceName=path.lstrip('/'), mode='gun', authority=host)
                 if protocol == 'vless':
-                    query['encryption'] = 'none'
+                    query['encryption'] = settings['vlessEncryption']['encryption'] if encrypted_path(path) else 'none'
                 if tls:
                     query.update(sni=host, fp='chrome', alpn='h2' if network == 'grpc' else 'h2,http/1.1' if network == 'xhttp' else 'http/1.1')
                 if network == 'xhttp':
@@ -273,8 +303,12 @@ def display_links(settings, protocol, user):
             network, security, port = query['type'][0], query['security'][0].upper(), uri.port
             if security == 'NONE':
                 security = 'NTLS'
+            if protocol == 'vless' and query.get('encryption', ['none'])[0] != 'none':
+                security = 'VLESS-ENCRYPTION'
         role = ''
-        if protocol == 'vless' and security == 'REALITY':
+        if protocol == 'vless' and security == 'VLESS-ENCRYPTION':
+            priority, role = 2, 'Modern port 80; matching VLESS Encryption client required'
+        elif protocol == 'vless' and security == 'REALITY':
             priority, role = 0, 'Recommended direct'
         elif protocol == 'vless' and network == 'xhttp' and security == 'TLS':
             priority, role = 1, 'Preferred HTTP transport'
@@ -482,6 +516,7 @@ def main():
     parser.add_argument('--shadowsocks-port', type=int, default=8388)
     parser.add_argument('--binary', default='/usr/local/libexec/frimps-xray')
     parser.add_argument('--credentials-stdin', action='store_true', help='Read chosen credentials as JSON from stdin')
+    parser.add_argument('--enable-vless-encryption', action='store_true', help='Add modern encrypted VLESS routes on port 80, retaining existing links')
     args = parser.parse_args()
     credentials = None
     if args.action == 'create':
@@ -525,11 +560,17 @@ def main():
                 settings['reality']['domain'] = hostname(args.reality_domain)
             settings['reality']['domain'] = reality_address(settings)
             if 'shadowsocks' not in settings:
-                if not 1024 <= args.shadowsocks_port <= 65535 or args.shadowsocks_port in (13101, 13102, 13103, 13104, 13105, 13106, 13107, 13108, 13109, 13110):
+                if not 1024 <= args.shadowsocks_port <= 65535 or args.shadowsocks_port in range(13101, 13114):
                     raise ValueError('Choose an unused TCP port from 1024 to 65535 for Shadowsocks')
                 settings['shadowsocks'] = dict(port=args.shadowsocks_port, serverKey=base64.b64encode(secrets.token_bytes(16)).decode())
                 atomic(state / 'xray-settings.json', settings)
             elif args.reality_domain or settings['reality']['domain'] != previous_reality_address:
+                atomic(state / 'xray-settings.json', settings)
+            if args.enable_vless_encryption and 'vlessEncryption' not in settings:
+                if settings['shadowsocks']['port'] in {row[3] for row in ENCRYPTED_TRANSPORTS}:
+                    raise ValueError('Shadowsocks uses a reserved encrypted-VLESS port; choose a different Shadowsocks port before enabling this feature')
+                settings['vlessEncryption'] = create_vless_encryption(args.binary)
+                validate_config(args.binary, configuration(settings, accounts_at(state)), state)
                 atomic(state / 'xray-settings.json', settings)
             atomic(state / 'xray-users.json', accounts_at(state))
             render(state, args.binary)

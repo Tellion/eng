@@ -68,7 +68,7 @@ rollback() {
   exit 1
 }
 trap rollback ERR INT TERM
-python3 "$script_dir/xray-manager.py" init --binary "$tmp/xray" "$@"
+python3 "$script_dir/xray-manager.py" init --binary "$tmp/xray" --enable-vless-encryption "$@"
 # Overlay the live configuration, preserving the selected SSH backend and all
 # existing listeners. Never regenerate SSH units on an existing installation.
 cp -a /etc/haproxy/haproxy.cfg "$state_dir/haproxy-443.cfg"
