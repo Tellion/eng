@@ -5,7 +5,7 @@ Debian 12 amd64 recommended; run as root. The installer asks for your server dom
 Installation:
 
 ```bash
-apt-get update && apt-get install -y curl ca-certificates
+apt-get update && apt-get install -y curl
 bash <(curl -fsSL https://raw.githubusercontent.com/Tellion/eng/main/install-frimps.sh)
 ```
 
