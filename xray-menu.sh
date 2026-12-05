@@ -1,7 +1,15 @@
 #!/usr/bin/env bash
 set -uo pipefail
-script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+script_path="$(readlink -f -- "${BASH_SOURCE[0]}")"
+script_dir="$(cd -- "$(dirname -- "$script_path")" && pwd)"
 state_dir="${V6_STATE_DIR:-/etc/frimps-v6}"
+menu_title() {
+  local cyan= bold= reset=
+  if [[ -t 1 && ${TERM:-dumb} != dumb ]]; then cyan=$'\033[1;36m'; bold=$'\033[1m'; reset=$'\033[0m'; fi
+  printf '\n%b══════════════════════════════════════════════════════════════%b\n' "$cyan" "$reset"
+  printf '                 %b%s%b\n' "$bold" "$1" "$reset"
+  printf '%b══════════════════════════════════════════════════════════════%b\n' "$cyan" "$reset"
+}
 pick() {
   local choice i
   mapfile -t names < <(python3 "$script_dir/xray-manager.py" list "$protocol" | cut -f1)
@@ -15,7 +23,8 @@ pick() {
   account="${names[$((choice-1))]}"
 }
 while true; do
-  printf '\nXRAY ACCOUNT MANAGEMENT\n  [01] VLESS (recommended)\n  [02] VMess\n  [03] Trojan\n  [04] Shadowsocks 2022\n  [05] Status\n  [06] Restart Xray\n  [07] Combined Xray accounts (all protocols)\n  [00] Back\n'
+  menu_title 'XRAY ACCOUNT MANAGEMENT'
+  printf '  [01] VLESS (recommended)\n  [02] VMess\n  [03] Trojan\n  [04] Shadowsocks 2022\n  [05] Status\n  [06] Restart Xray\n  [07] Combined Xray accounts (all protocols)\n  [00] Back\n'
   read -r -p 'Option: ' option || exit 0
   case "$option" in
     0|00) exit 0;;
@@ -30,7 +39,8 @@ while true; do
     echo 'Install Xray with: bash /root/eng/xray-install.sh'; continue
   fi
   while true; do
-    printf '\n%s ACCOUNTS\n  [01] Create\n  [02] Renew\n  [03] Delete\n  [04] List\n  [05] Show connection links\n  [00] Back\n' "$protocol"
+    menu_title "${protocol^^} ACCOUNTS"
+    printf '  [01] Create\n  [02] Renew\n  [03] Delete\n  [04] List\n  [05] Show connection links\n  [00] Back\n'
     read -r -p 'Option: ' action || exit 0
     case "$action" in
       0|00) break;;

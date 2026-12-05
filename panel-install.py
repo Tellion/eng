@@ -11,6 +11,8 @@ import shutil
 import socket
 import ssl
 import subprocess
+import tempfile
+import stat
 
 ROOT = Path('/usr/local/lib/frimps-v6')
 STATE = Path('/etc/frimps-panel')
@@ -76,10 +78,29 @@ def call(*args):
 
 
 def write(path, text, mode=0o644):
-    tmp = path.with_name(path.name + '.new')
-    tmp.write_text(text, encoding='utf-8')
-    tmp.chmod(mode)
-    tmp.replace(path)
+    fd, name = tempfile.mkstemp(prefix='.' + path.name, dir=path.parent)
+    tmp = Path(name)
+    try:
+        with os.fdopen(fd, 'w', encoding='utf-8', newline='\n') as stream:
+            stream.write(text)
+        tmp.chmod(mode)
+        tmp.replace(path)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def show_access(config):
+    print('Panel URL:', config.get('origin', 'Not configured'))
+    print('Username:', config.get('username', 'Not configured'))
+    path = STATE / 'access.json'
+    if path.is_file() and not path.is_symlink():
+        info = path.stat()
+        if info.st_uid == 0 and stat.S_IMODE(info.st_mode) == 0o600:
+            saved = json.loads(path.read_text(encoding='utf-8'))
+            if saved.get('username') == config.get('username') and saved.get('passwordHash') == config.get('passwordHash'):
+                print('Password:', saved['password'])
+                return
+    print('Password not saved. Run panel-install.sh --reset-password to choose and save it.')
 
 
 def main():
@@ -89,6 +110,7 @@ def main():
     parser.add_argument('--port', type=int, default=None)
     parser.add_argument('--bind', choices=('0.0.0.0', '127.0.0.1'), default=None)
     parser.add_argument('--reset-password', action='store_true')
+    parser.add_argument('--show-access', action='store_true', help='Show saved panel login details (root only)')
     parser.add_argument('--central', action='store_true', help='Enable central management with administrator two-factor login')
     parser.add_argument('--local-name', help='Display name for this VPS in the central server selector')
     parser.add_argument('--reset-2fa', action='store_true', help='Set up a replacement administrator authenticator secret')
@@ -96,6 +118,11 @@ def main():
     args = parser.parse_args()
     if os.geteuid() != 0:
         raise SystemExit('Run as root')
+    if args.show_access:
+        config = STATE / 'web.json'
+        show_access(json.loads(config.read_text(encoding='utf-8')) if config.is_file() else {})
+        return
+    password = None
     if not ROUTES.is_file():
         raise SystemExit('Install ENG first')
     old = json.loads((STATE / 'web.json').read_text()) if (STATE / 'web.json').exists() else {}
@@ -129,9 +156,9 @@ def main():
         username = input('Panel administrator name [admin]: ').strip() or 'admin'
         if not re.fullmatch(r'[a-zA-Z0-9_-]{1,32}', username):
             raise SystemExit('Invalid administrator name')
-        password = getpass.getpass('Panel password (at least 12 characters): ')
-        if len(password) < 12 or len(password) > 256 or password != getpass.getpass('Repeat password: '):
-            raise SystemExit('Passwords must match and contain 12-256 characters')
+        password = getpass.getpass('Panel password (at least 4 characters): ')
+        if len(password) < 4 or len(password) > 256 or password != getpass.getpass('Repeat password: '):
+            raise SystemExit('Passwords must match and contain 4-256 characters')
         import importlib.util
         spec = importlib.util.spec_from_file_location('eng_panel', HERE / 'panel-server.py')
         module = importlib.util.module_from_spec(spec)
@@ -187,6 +214,10 @@ def main():
         old.update(central=True, dataDir=str(DATA), localName=label)
     write(STATE / 'web.json', json.dumps(old, indent=2) + '\n', 0o640)
     os.chown(STATE / 'web.json', 0, gid)
+    if password is not None:
+        write(STATE / 'access.json', json.dumps(dict(username=old['username'], password=password,
+              passwordHash=old['passwordHash'])) + '\n', 0o600)
+        os.chown(STATE / 'access.json', 0, 0)
     helper, web = units()
     web = web.replace('[Service]\n', f'[Service]\nLoadCredential=tls.crt:{cert}\nLoadCredential=tls.key:{key}\n')
     if central:
@@ -202,6 +233,7 @@ def main():
     call('systemctl', 'restart', 'frimps-panel-helper.service', 'frimps-panel.service')
     call('systemctl', 'is-active', '--quiet', 'frimps-panel-helper.service', 'frimps-panel.service')
     print(f'ENG panel: https://{domain}:{port}')
+    show_access(old)
     if central:
         print('Central management enabled. Sign in with your administrator password and authenticator code.')
         print('This VPS is available locally. Add other servers using one-time pairing codes in the panel.')

@@ -47,6 +47,13 @@ if [[ -s /etc/frimps-v6/service-options.env ]]; then
   export V6_HYSTERIA1_OBFS=$(bash -c 'source "$1"; printf "%s" "${V6_HYSTERIA1_OBFS:-}"' bash /etc/frimps-v6/service-options.env)
  fi
 fi
+if [[ -z ${V6_HYSTERIA1_OBFS:-} ]]; then
+ [[ ${V6_NONINTERACTIVE:-0} != 1 ]] || { echo 'Set V6_HYSTERIA1_OBFS to your chosen Hysteria 1 obfuscation password.' >&2; exit 1; }
+ read -r -s -p 'Hysteria 1 obfuscation password (your choice): ' V6_HYSTERIA1_OBFS
+ printf '\n'
+fi
+[[ -n ${V6_HYSTERIA1_OBFS:-} && ${#V6_HYSTERIA1_OBFS} -le 256 && $V6_HYSTERIA1_OBFS != *[$'\r\n']* ]] || { echo 'Choose a nonempty OBFS value of up to 256 characters without line breaks.' >&2; exit 1; }
+export V6_HYSTERIA1_OBFS
 install -d -m 755 /var/www/eng-acme/.well-known/acme-challenge
 cert="/etc/letsencrypt/live/$domain/fullchain.pem"; key="/etc/letsencrypt/live/$domain/privkey.pem"
 if [[ ! -s "$cert" || ! -s "$key" ]]; then
@@ -66,7 +73,7 @@ export PATH="/opt/frimps-go-1.27.4/bin:$PATH"
 python3 "$dir/protocol-releases.py" install-singbox
 bash "$dir/install-v6.sh"
 umask 077
-obfs="${V6_HYSTERIA1_OBFS:-$(openssl rand -hex 12)}"
+obfs="$V6_HYSTERIA1_OBFS"
 printf 'V6_SLOWDNS_NS=%q\nV6_HYSTERIA1_OBFS=%q\n' "$ns" "$obfs" >/etc/frimps-v6/service-options.env
 bash "$dir/render-backends.sh"
 bash "$dir/render-routing.sh"

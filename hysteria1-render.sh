@@ -8,7 +8,7 @@ config=/etc/hysteria1/config.json
 cert_file="${V6_CERT_FILE:-${V6_STORED_CERT_FILE:-/etc/certificates/main.crt}}"
 key_file="${V6_KEY_FILE:-${V6_STORED_KEY_FILE:-/etc/certificates/main.key}}"
 [[ -r "$state_dir/hysteria1-speeds.env" ]] && source "$state_dir/hysteria1-speeds.env"
-obfs="${V6_HYSTERIA1_OBFS:-frEddxx}"
+obfs="${V6_HYSTERIA1_OBFS:?Set your chosen Hysteria 1 OBFS in service-options.env}"
 # These are server-side, per-client ceilings.  Client URI values remain
 # independently configurable and should reflect each client's actual network.
 up_mbps="${V6_HYSTERIA1_UP_MBPS:-1000}"

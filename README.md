@@ -1,6 +1,6 @@
 # NewDevs Multi Script
 
-Debian 12 amd64 recommended; run as root. The installer asks for your server domain, SlowDNS domain and optional web panel login.
+Debian 12 amd64 recommended; run as root. The installer asks for your server domain, SlowDNS domain, chosen Hysteria 1 OBFS password and optional web panel login.
 
 Installation:
 
@@ -42,12 +42,14 @@ Menu: `menu` or `newdevs-menu`.
 
 ## Web panel installation / retry
 
-If the web panel installation fails or you skipped it, run as root:
+If the panel installation fails or you skipped it, run as root:
 
 ```bash
 bash /usr/local/lib/frimps-v6/panel-install.sh
 ```
 
-Or run `menu` and choose **8 — Web panel setup**.
+Or run `menu` and choose **8 — Web Panel Setup / Retry**.
 
-After installation, open `https://YOUR_DOMAIN:8445`. Allow TCP port **8445** in your VPS provider's firewall.
+Choose your administrator name and a password of 4–256 characters. The installer displays the panel URL and login after successful installation. Root can view them again with **9 — Web Panel Login Details**. The saved password is stored in a separate root-only file.
+
+Open `https://YOUR_DOMAIN:8445` and allow TCP **8445** in your provider firewall. To change the login, run the panel installer with `--reset-password`.
