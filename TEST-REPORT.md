@@ -90,3 +90,19 @@ The installer prompts for a chosen panel administrator name and confirmed passwo
 PrimePlus, Rocket Tunnel and Kumasi debug APK builds succeeded from the provided source copies. All 630 resource XML files parsed. All three contain the expected Hysteria 1 authentication, obfuscation and upload/download fields. Gradle unit-test tasks had no source tests; they are not behavioural test passes. No Android source or Gradle settings were changed by this validation.
 
 Android runtime testing remains unverified. No phone was attached. Hardware acceleration was unavailable to the installed emulator; software emulation did not reach a usable device during the test attempt. This does not establish app startup, Android VPN routing, reconnect stability or freedom from ANRs.
+
+## Final Android build and lint results
+
+All three source copies completed `:app:assembleDebug`, `:app:testDebugUnitTest`, `:app:assembleRelease`, and `:app:lintDebug`. Unit-test tasks were `NO-SOURCE`; there are no behavioural unit tests in those app source folders. Release builds and lint were run sequentially using command-line worker/heap settings; no Gradle file was edited.
+
+| App | Debug APK | Release APK | Lint errors | Lint fatal | Lint warnings |
+| --- | --- | --- | ---: | ---: | ---: |
+| PrimePlus | Passed | Passed | 43 | 2 | 976 |
+| Rocket Tunnel | Passed | Passed | 39 | 12 | 970 |
+| Kumasi | Passed | Passed | 58 | 2 | 1110 |
+
+The projects allow builds to complete with lint findings. Build success therefore does not establish lint cleanliness. Findings include API-level compatibility, RecyclerView position/sizing, resource types, thread constraints and constants. Rocket Tunnel additionally reports ten missing base color resources declared only in night resources. These findings require individual review and have not been silently suppressed or presented as fixed.
+
+The Android app sources were tested but were not uploaded to this server repository. Full generated lint reports, build logs and the source-check summary were packaged separately for the user. No physical-device or usable-emulator session ran, so this report does not certify app startup, actual Android tunnel traffic, reconnect behaviour or freedom from ANRs.
+
+The completed server source is published at https://github.com/Tellion/eng. Its 150 uploaded files were verified byte-for-byte against the prepared working source before this report-only update. The original eddyme23/eng repository was left unchanged.
