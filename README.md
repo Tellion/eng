@@ -6,10 +6,12 @@ Use an amd64 VPS running systemd; run as root. The installer asks for your serve
 |---|---|
 | Debian 12 | Live installation and protocol checks passed |
 | Debian 13 | Compatibility added; live validation pending |
-| Ubuntu 22.04 LTS | Compatibility added; live validation pending |
+| Ubuntu 22.04 LTS | Live installation and protocol checks passed |
 | Ubuntu 24.04 LTS | Compatibility added; live validation pending |
 
 Other releases and architectures are rejected. On Ubuntu, the installer enables the official Universe repository for dependencies.
+
+Ubuntu 22.04 uses the signed nginx.org stable packages to avoid gRPC stream truncation in its older distribution Nginx.
 
 Installation:
 
@@ -43,6 +45,8 @@ Point your server domain to the VPS IP and delegate the SlowDNS domain with an N
 | Hysteria 1 | UDP 20000â€“50000 |
 | BadVPN | TCP 7300, localhost only |
 | Optional web panel | HTTPS 8445 |
+
+Current upstream Xray clients reject public VLESS without TLS or VLESS encryption. Use TLS or REALITY with those clients; port-80 VLESS remains available for compatible clients.
 
 SSH and SlowDNS accounts use your chosen username and password only. Change an SSH password through the SSH accounts menu.
 

@@ -32,6 +32,9 @@ eng_install_dependencies() {
  apt-get install -y --no-install-recommends ca-certificates curl git jq openssl unzip tar \
   nftables iproute2 cron logrotate nginx haproxy dropbear-bin openssh-server python3 \
   certbot cmake build-essential dnsutils util-linux procps passwd tzdata || return
+ if [[ $ENG_OS_ID == ubuntu && $ENG_OS_VERSION == 22.04 ]]; then
+  bash "${dir:?Installer directory is required}/install-nginx-ubuntu.sh" || return
+ fi
  python3 - <<'PY'
 import hashlib, sqlite3, ssl, sys
 if sys.version_info < (3, 10):
