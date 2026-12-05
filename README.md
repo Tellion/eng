@@ -39,3 +39,15 @@ Point your server domain to the VPS IP and delegate the SlowDNS domain with an N
 SSH and SlowDNS accounts use your chosen username and password only. Change an SSH password through the SSH accounts menu.
 
 Menu: `menu` or `newdevs-menu`.
+
+## Web panel installation / retry
+
+If the web panel installation fails or you skipped it, run as root:
+
+```bash
+bash /usr/local/lib/frimps-v6/panel-install.sh
+```
+
+Or run `menu` and choose **8 — Web panel setup**.
+
+After installation, open `https://YOUR_DOMAIN:8445`. Allow TCP port **8445** in your VPS provider's firewall.
