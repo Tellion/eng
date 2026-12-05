@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# NewDevs Debian 12 installer. No unsupported transports or config exports.
+# NewDevs Debian/Ubuntu installer. No unsupported transports or config exports.
 set -euo pipefail
 [[ $EUID -eq 0 ]] || { echo 'Run as root' >&2; exit 1; }
 dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
@@ -19,8 +19,8 @@ if [[ ! -f "$dir/install-v6.sh" ]]; then
  bash "$bootstrap_dir/source/install-frimps.sh" "$@"
  exit "$?"
 fi
-source /etc/os-release
-[[ $ID == debian && $VERSION_ID == 12 ]] || { echo 'Debian 12 is required.' >&2; exit 1; }
+source "$dir/os-platform.sh"
+eng_detect_platform
 for unit in frimps-openvpn-udp frimps-openvpn-tcp frimps-openvpn-gateway frimps-openvpn-stunnel frimps-openvpn-bshield frimps-openvpn-nat wg-quick@wg0 frimps-v6-wireguard-nat hysteria2-server zivpn frimps-slipstream frimps-dns-dispatch frimps-bhttp frimps-bhttp2 frimps-bhttp-mux frimps-bhttp-alt.socket frimps-hcr frimps-hcr-tls frimps-udp-custom frimps-socksip frimps-socksip-network; do
  if systemctl is-active --quiet "$unit" || systemctl is-enabled --quiet "$unit" 2>/dev/null; then
   echo "Unsupported legacy service is still active/enabled: $unit. Use a clean VPS or a separately reviewed migration." >&2
@@ -33,8 +33,7 @@ domain="${V6_DOMAIN:-}"; ns="${V6_SLOWDNS_NS:-}"
 [[ -n "$ns" ]] || read -r -p 'SlowDNS delegated domain: ' ns
 [[ $domain =~ ^[A-Za-z0-9][A-Za-z0-9.-]+[A-Za-z0-9]$ && $ns =~ ^[A-Za-z0-9][A-Za-z0-9.-]+[A-Za-z0-9]$ ]] || { echo 'Invalid hostname' >&2; exit 1; }
 export V6_DOMAIN="$domain" V6_SLOWDNS_NS="$ns"
-apt-get update
-apt-get install -y --no-install-recommends ca-certificates curl git jq openssl unzip tar nftables iproute2 cron logrotate nginx haproxy dropbear-bin openssh-server python3 certbot cmake build-essential dnsutils
+eng_install_dependencies
 install -d -m 700 /etc/frimps-v6
 exec 9>/etc/frimps-v6/installer.lock; flock -n 9 || { echo 'Another installation is running' >&2; exit 1; }
 if [[ -s /etc/frimps-v6/routes.json ]]; then
@@ -58,7 +57,7 @@ install -d -m 755 /var/www/eng-acme/.well-known/acme-challenge
 cert="/etc/letsencrypt/live/$domain/fullchain.pem"; key="/etc/letsencrypt/live/$domain/privkey.pem"
 if [[ ! -s "$cert" || ! -s "$key" ]]; then
  [[ ! -s /etc/frimps-v6/ACTIVE-TEST-VPS.md ]] || { echo 'Certificate missing on configured server; recover certificate first.' >&2; exit 1; }
- # Only the fresh Debian default site is changed, and it is backed up first.
+ # Only the fresh distribution default site is changed, and it is backed up first.
  if [[ -f /etc/nginx/sites-available/default ]]; then cp -an /etc/nginx/sites-available/default /etc/nginx/sites-available/default.eng-backup; fi
  cat >/etc/nginx/sites-available/default <<EOF
 server { listen 80 default_server; server_name $domain; root /var/www/eng-acme; location / { try_files \$uri =404; } }

@@ -1,6 +1,15 @@
 # NewDevs Multi Script
 
-Debian 12 amd64 recommended; run as root. The installer asks for your server domain, SlowDNS domain, chosen Hysteria 1 OBFS password and optional web panel login.
+Use an amd64 VPS running systemd; run as root. The installer asks for your server domain, SlowDNS domain, chosen Hysteria 1 OBFS password and optional web panel login.
+
+| Operating system | Validation |
+|---|---|
+| Debian 12 | Live installation and protocol checks passed |
+| Debian 13 | Compatibility added; live validation pending |
+| Ubuntu 22.04 LTS | Compatibility added; live validation pending |
+| Ubuntu 24.04 LTS | Compatibility added; live validation pending |
+
+Other releases and architectures are rejected. On Ubuntu, the installer enables the official Universe repository for dependencies.
 
 Installation:
 

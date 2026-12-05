@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Project-specific, digest-verified compiler; do not replace Debian's compiler.
+# Project-specific, digest-verified compiler; leave the distribution compiler alone.
 set -euo pipefail
 [[ $EUID -eq 0 ]] || { echo 'Run as root' >&2; exit 1; }
 [[ $(uname -m) == x86_64 ]] || { echo 'Linux amd64 required' >&2; exit 1; }
