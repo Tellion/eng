@@ -8,19 +8,20 @@ config=/etc/hysteria1/config.json
 cert_file="${V6_CERT_FILE:-${V6_STORED_CERT_FILE:-/etc/certificates/main.crt}}"
 key_file="${V6_KEY_FILE:-${V6_STORED_KEY_FILE:-/etc/certificates/main.key}}"
 [[ -r "$state_dir/hysteria1-speeds.env" ]] && source "$state_dir/hysteria1-speeds.env"
-obfs="${V6_HYSTERIA1_OBFS:?Set your chosen Hysteria 1 OBFS in service-options.env}"
+obfs="${V6_HYSTERIA1_OBFS:-}"
 # These are server-side, per-client ceilings.  Client URI values remain
 # independently configurable and should reflect each client's actual network.
 up_mbps="${V6_HYSTERIA1_UP_MBPS:-1000}"
 down_mbps="${V6_HYSTERIA1_DOWN_MBPS:-1000}"
 [[ $EUID -eq 0 ]] || { echo 'run as root' >&2; exit 1; }
-users="$(jq '[.[] | {name:.name, auth_str:.password}]' "$store")"
+count="$(jq 'length' "$store")"
+[[ "$count" == 0 || -n "$obfs" ]] || { echo 'Choose the Hysteria OBFS when creating an account first.' >&2; exit 1; }
 previous=$(mktemp /etc/hysteria1/.previous.XXXXXX)
 candidate=$(mktemp /etc/hysteria1/.candidate.XXXXXX)
 trap 'rm -f -- "$candidate" "$previous"' EXIT
 had_config=0
 if [[ -f "$config" ]]; then cp -p "$config" "$previous"; had_config=1; fi
-jq -n --arg cert "$cert_file" --arg key "$key_file" --arg obfs "$obfs" --argjson up "$up_mbps" --argjson down "$down_mbps" --argjson users "$users" '{log:{level:"info"},inbounds:[{type:"hysteria",tag:"hysteria1-in",listen:"0.0.0.0",listen_port:36712,up_mbps:$up,down_mbps:$down,obfs:$obfs,users:$users,tls:{enabled:true,certificate_path:$cert,key_path:$key}}],outbounds:[{type:"direct",tag:"direct"}],route:{final:"direct"}}' > "$candidate"
+V6_RENDER_OBFS="$obfs" jq -n --arg cert "$cert_file" --arg key "$key_file" --argjson up "$up_mbps" --argjson down "$down_mbps" --slurpfile accounts "$store" '{log:{level:"info"},inbounds:(if ($accounts[0]|length)==0 then [] else [{type:"hysteria",tag:"hysteria1-in",listen:"0.0.0.0",listen_port:36712,up_mbps:$up,down_mbps:$down,obfs:env.V6_RENDER_OBFS,users:[$accounts[0][]|{name:.name,auth_str:.password}],tls:{enabled:true,certificate_path:$cert,key_path:$key}}] end),outbounds:[{type:"direct",tag:"direct"}],route:{final:"direct"}}' > "$candidate"
 chmod 600 "$candidate"
 if ! sing-box check -c "$candidate"; then
   if ((had_config)); then cp -p "$previous" "$config"; fi

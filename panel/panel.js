@@ -63,7 +63,7 @@ function updateFields() {
   }
   if ([...byId('action').options].some(option => option.value === byId('action').value && option.disabled)) byId('action').value = 'list';
   const action = byId('action').value, validity = action === 'create' || action === 'renew';
-  for (const [id, protocols] of [['uuid',['vless','vmess','combined']],['sskey',['shadowsocks','combined']]]) {
+  for (const [id, protocols] of [['uuid',['vless','vmess','combined']],['sskey',['shadowsocks','combined']],['obfs',['hysteria1']]]) {
     const field = byId(id); if (!field) continue;
     const needed = action === 'create' && protocols.includes(protocol);
     byId(id+'-field').hidden = !needed; field.disabled = !needed; field.required = needed;
@@ -75,10 +75,10 @@ function updateFields() {
   byId('password-field').hidden = !needsPassword; byId('password').disabled = !needsPassword;
   byId('password').required = needsPassword;
   if (!needsPassword) byId('password').value = '';
-  byId('account-help').textContent = group ? 'One password account serves SSH, WebSocket, SSL/TLS and SlowDNS/DNSTT.' : 'Uses the existing NewDevs account manager for this protocol.';
+  byId('account-help').textContent = group ? 'One password account serves SSH, WebSocket, SSL/TLS and SlowDNS/DNSTT.' : protocol === 'hysteria1' ? 'Enter OBFS and auth when creating an account. OBFS is shared by this UDP server; use its existing value while other accounts exist.' : 'Uses the existing NewDevs account manager for this protocol.';
 }
 function changeAccountSystem() {
-  byId('password').value = ''; viewEpoch++; clearOutput();
+  byId('password').value = ''; if (byId('obfs')) byId('obfs').value=''; viewEpoch++; clearOutput();
   updateFields();
 }
 byId('protocol').onchange = changeAccountSystem;
@@ -122,13 +122,13 @@ async function operate(data) {
     busy=false;
     for (const id of ['run','protocol','auth','action','status','server','refresh-servers','pair-server']) byId(id).disabled=false;
     updateTarget();
-    byId('password').value=''; for (const id of ['uuid','sskey']) if (byId(id)) byId(id).value='';
+    byId('password').value=''; for (const id of ['uuid','sskey','obfs']) if (byId(id)) byId(id).value='';
   }
 }
 byId('accounts').onsubmit = event => {
   event.preventDefault();
   const data={protocol:selectedProtocol(),action:byId('action').value,name:byId('name').value,days:Number(byId('days').value),password:byId('password').disabled ? '' : byId('password').value};
-  for (const id of ['uuid','sskey']) if (byId(id) && !byId(id).disabled) data[id] = byId(id).value;
+  for (const id of ['uuid','sskey','obfs']) if (byId(id) && !byId(id).disabled) data[id] = byId(id).value;
   if (data.action !== 'list' && !data.name) { byId('message').textContent='Enter an account name.'; return; }
   if (data.action==='delete' && !confirm('Delete '+data.name+' from '+data.protocol+' on '+targetName()+'?')) return;
   if (data.action==='export' && !confirm('Display private account credentials from '+targetName()+' on this screen?')) return;

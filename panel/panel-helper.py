@@ -42,7 +42,7 @@ def script(name, *args, stdin=''):
 
 
 def dispatch(req):
-    if not isinstance(req, dict) or set(req) - {'protocol', 'action', 'name', 'days', 'password', 'uuid', 'sskey'}:
+    if not isinstance(req, dict) or set(req) - {'protocol', 'action', 'name', 'days', 'password', 'uuid', 'sskey', 'obfs'}:
         raise ValueError('Invalid request fields')
     action = req.get('action')
     if action == 'dashboard':
@@ -76,8 +76,11 @@ def dispatch(req):
         return script('ssh-accounts.sh', action, name, days, stdin=password + '\n')
     if action == 'create':
         if not password:
-            raise ValueError('Enter the Hysteria account password')
-        return script('hysteria1-accounts.sh', action, name, days, '--password-stdin', stdin=password + '\n')
+            raise ValueError('Enter the Hysteria auth password')
+        obfs = req.get('obfs', '')
+        if not isinstance(obfs, str) or not 1 <= len(obfs) <= 256 or any(ord(c) < 32 or ord(c) == 127 for c in obfs):
+            raise ValueError('Enter an OBFS password of 1-256 characters without control characters')
+        return script('hysteria1-accounts.sh', action, name, days, '--credentials-stdin', stdin=obfs + '\n' + password + '\n')
     return script('hysteria1-accounts.sh', action, name, days, stdin='')
 
 

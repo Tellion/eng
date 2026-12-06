@@ -1,6 +1,6 @@
 # NewDevs Multi Script
 
-Use an amd64 VPS running systemd; run as root. The installer asks for your server domain, SlowDNS domain, chosen Hysteria 1 OBFS password and optional web panel login.
+Use an amd64 VPS running systemd; run as root. The installer asks for your server domain, SlowDNS domain and optional web panel login.
 
 | Operating system | Validation |
 |---|---|
@@ -49,6 +49,8 @@ Point your server domain to the VPS IP and delegate the SlowDNS domain with an N
 VLESS also has encrypted port-80 WebSocket, HTTPUpgrade and XHTTP links labelled **VLESS-ENCRYPTION**. These work with current Xray clients while keeping your chosen UUID. The installer generates a separate encryption key pair once and preserves it on updates. Existing TLS, REALITY and older port-80 links remain available; current Xray clients require the encrypted links when using public port 80.
 
 SSH and SlowDNS accounts use your chosen username and password only. Change an SSH password through the SSH accounts menu.
+
+Hysteria asks for **OBFS** and **auth** when you create an account, in both the terminal menu and web panel. Installation does not ask for them. OBFS is shared by the UDP listener: the first account sets it, and later accounts must use that same OBFS while other accounts exist. Each account has its own chosen auth password. Before the first account is created, no Hysteria UDP listener accepts connections. Updates preserve existing credentials.
 
 Menu: `menu` or `newdevs-menu`.
 

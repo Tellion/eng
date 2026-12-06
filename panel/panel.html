@@ -52,7 +52,8 @@
         <div class="form-grid"><label id="name-field">Account name<input id="name" maxlength="32" pattern="[a-z0-9_][a-z0-9_-]{0,31}" autocomplete="off" placeholder="e.g. eddy"></label><label id="days-field">Validity (days)<input id="days" type="number" min="1" max="3650" value="30" required></label></div>
         <label id="uuid-field" hidden>VLESS / VMess UUID<input id="uuid" autocomplete="off" maxlength="36" placeholder="Your chosen UUID"></label>
 <label id="sskey-field" hidden>Shadowsocks 2022 user key<input id="sskey" type="password" autocomplete="new-password" maxlength="24" placeholder="Base64-encoded 16-byte key"></label>
-<label id="password-field">Password<input id="password" type="password" autocomplete="new-password" maxlength="128" placeholder="Set the account password"></label>
+<label id="obfs-field" hidden>Hysteria OBFS password<input id="obfs" type="password" autocomplete="new-password" maxlength="256" placeholder="Shared OBFS for this UDP server"></label>
+<label id="password-field">Auth / account password<input id="password" type="password" autocomplete="new-password" maxlength="128" placeholder="Set the account auth password"></label>
         <div class="form-footer"><span>Target: <strong id="target-name">This VPS</strong></span><button id="run" class="button primary">Run operation <span aria-hidden="true">→</span></button></div></form>
       </section>
       <aside class="guide-card" aria-label="Account guidance"><span class="eyebrow">QUICK GUIDE</span><h3>A clearer way to manage access.</h3>
