@@ -34,6 +34,7 @@ if [[ ${V6_DELETE_EXPIRED_ONLY:-0} == 1 && ${1:-} == delete ]]; then
   jq -e --arg value "${2:-}" --arg today "$(date -u +%F)" '.[] | select(.name == $value and .expiresAt < $today)' "$store" >/dev/null || exit 0
 fi
 case "$action" in
+ details) python3 "$script_dir/account-details.py" hysteria1 "$name" --state-dir "$state_dir" ;;
  obfs)
   case "${2:-}" in
    '') ui_kv 'Default OBFS' "${V6_HYSTERIA1_OBFS:-Not set}"; exit 0 ;;

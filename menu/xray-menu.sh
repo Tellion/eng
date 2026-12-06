@@ -40,16 +40,14 @@ while true; do
   fi
   while true; do
     menu_title "${protocol^^} ACCOUNTS"
-    printf '  [01] Create\n  [02] Renew\n  [03] Delete\n  [04] List\n  [05] Show connection links\n  [00] Back\n'
+    printf '  [01] Create\n  [02] Renew\n  [03] Delete\n  [04] List\n  [05] Full account details / connection links\n  [00] Back\n'
     read -r -p 'Option: ' action || exit 0
     case "$action" in
       0|00) break;;
       1|01)
         read -r -p 'Account name: ' account || exit 0
         read -r -p 'Validity (days): ' days || exit 0
-        if bash "$script_dir/xray-accounts.sh" create "$protocol" "$account" "$days"; then
-          bash "$script_dir/xray-accounts.sh" links "$protocol" "$account"
-        fi;;
+        bash "$script_dir/xray-accounts.sh" create "$protocol" "$account" "$days";;
       2|02) if pick; then read -r -p 'Validity (days): ' days || exit 0; bash "$script_dir/xray-accounts.sh" renew "$protocol" "$account" "$days"; fi;;
       3|03) if pick; then
         prompt="Delete $account? [y/N] "
@@ -58,7 +56,7 @@ while true; do
         [[ $confirm =~ ^[Yy]$ ]] && bash "$script_dir/xray-accounts.sh" delete "$protocol" "$account"
       fi;;
       4|04) bash "$script_dir/xray-accounts.sh" list "$protocol";;
-      5|05) if pick; then bash "$script_dir/xray-accounts.sh" links "$protocol" "$account"; fi;;
+      5|05) if pick; then bash "$script_dir/xray-accounts.sh" details "$protocol" "$account"; fi;;
       *) echo 'Invalid option.'; continue;;
     esac
     read -r -p 'Press Enter to continue...' _ || exit 0

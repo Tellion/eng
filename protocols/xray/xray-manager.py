@@ -548,10 +548,27 @@ def account_details(state, protocol, name):
     parts = []
     for p, group in groups.items():
         user = group[0]
-        parts.extend([p.upper(), 'Account: ' + user['name'], 'Expiry (UTC): ' + user['expiresAt'],
+        parts.extend([p.upper(), 'Account: ' + user['name'], 'Host: ' + settings['domain'], 'Expiry (UTC): ' + user['expiresAt'],
                       'Status: ' + ('active' if active(user) else 'expired'),
-                      ('UUID: ' + user['uuid']) if p in ('vless', 'vmess') else ('Password / user key: ' + user['password']),
-                      display_links(settings, p, user), ''])
+                      ('UUID: ' + user['uuid']) if p in ('vless', 'vmess') else ('Password / user key: ' + user['password'])])
+        if p == 'shadowsocks':
+            parts.extend(['Port: ' + str(settings['shadowsocks']['port']), 'Method: ' + SS_METHOD,
+                          'Server key: ' + settings['shadowsocks']['serverKey']])
+        else:
+            parts.append('TLS SNI: ' + settings.get('tlsDomain', settings['domain']))
+            if p == 'vmess':
+                parts.append('AlterId: 0; security: auto')
+            for proto, network, path, _ in transports(settings):
+                if proto == p:
+                    for tls in transport_tls_modes(p, network, path):
+                        host = settings.get('tlsDomain', settings['domain']) if tls else settings['domain']
+                        label = 'Service' if network == 'grpc' else 'Path'
+                        parts.append(f'{network.upper()} / {"TLS" if tls else "VLESS-ENCRYPTION" if encrypted_path(path) else "NTLS"}: {host}:{443 if tls else 80}; {label}: {path.lstrip("/") if network == "grpc" else path}')
+            if p == 'vless' and settings.get('reality'):
+                r = settings['reality']
+                parts.extend(['REALITY host: ' + reality_address(settings) + ':443', 'REALITY SNI: ' + r['serverName'],
+                              'REALITY public key: ' + r['publicKey'], 'REALITY short ID: ' + r['shortId'], 'Flow: xtls-rprx-vision'])
+        parts.extend([display_links(settings, p, user), ''])
     return '\n'.join(parts)
 
 

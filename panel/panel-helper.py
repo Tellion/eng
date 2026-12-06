@@ -86,34 +86,7 @@ def dispatch(req):
             return script('xray-accounts.sh', action, protocol, name, days, '--credentials-stdin', stdin=json.dumps(credentials) + '\n')
         return script('xray-accounts.sh', action, protocol, name, days)
     if action == 'details':
-        store = STATE / ('ssh-users.json' if protocol == 'ssh' else 'hysteria1-users.json')
-        user = next((u for u in json.loads(store.read_text()) if u['name'] == name), None)
-        if user is None:
-            raise ValueError('Account not found')
-        domain = json.loads((STATE / 'routes.json').read_text())['primaryDomain']
-        output = f'Protocol: {protocol}\nHost: {domain}\nExpiry (UTC): {user["expiresAt"]}\n'
-        if protocol == 'ssh':
-            try:
-                address = socket.gethostbyname(domain)
-            except OSError:
-                address = 'Use the hostname above'
-            ns = 'Not configured'
-            options = STATE / 'service-options.env'
-            if options.exists():
-                ns = run(['/bin/bash', '-c', 'source "$1"; printf "%s" "${V6_SLOWDNS_NS:-Not configured}"', 'bash', str(options)])
-            public_key = Path('/etc/slowdns/server.pub')
-            key = public_key.read_text().strip() if public_key.exists() else 'Not installed'
-            return (f'Username: {name}\nServer IP: {address}\n' + output +
-                    'Password: cannot be recovered from its system hash; use Edit to set a new password.\n'
-                    'SSH: 22\nDropbear: 143 (local backend)\nSSL / TLS: 443\nSSL / WebSocket: 443\n'
-                    'WebSocket: 80, 8080, 8880, 2082, 2086\nWebSocket path: /\n'
-                    f'TLS SNI: {domain}\nSlowDNS: 53/UDP\nSlowDNS NS: {ns}\nSlowDNS public key: {key}\n'
-                    'SlowDNS SSH login: same SSH username and password\n\n'
-                    f'HTTP payload:\nGET / HTTP/1.1[crlf]Host: {domain}[crlf]Connection: Upgrade[crlf]Upgrade: websocket[crlf][crlf]\n\n'
-                    f'Enhanced payload:\nGET / HTTP/1.1[crlf]Host: bug.com[crlf][crlf]PATCH / HTTP/1.1[crlf]Host: {domain}[crlf]Connection: Upgrade[crlf]Upgrade: websocket[crlf][crlf]\n')
-        obfs = run(['/bin/bash', '-c', 'source "$1"; printf "%s" "${V6_HYSTERIA1_OBFS:-}"',
-                    'bash', str(STATE / 'service-options.env')])
-        return output + f'Ports: 20000-50000 UDP\nAuth: {user["password"]}\nOBFS (shared): {obfs}\n'
+        return run(['/usr/bin/python3', str(ROOT / 'account-details.py'), protocol, name])
     if protocol == 'ssh':
         if action in ('create', 'edit') and not password:
             raise ValueError('Enter the SSH account password')

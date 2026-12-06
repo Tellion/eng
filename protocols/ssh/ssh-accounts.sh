@@ -108,7 +108,7 @@ case "$action" in
     ((selection >= 1 && selection <= ${#names[@]})) || die 'invalid selection'
     exec "$0" delete "${names[$((selection-1))]}"
     ;;
-  create|renew|password|delete|cleanup) ;;
+  create|renew|password|details|delete|cleanup) ;;
   *) die 'unsupported action (use create, renew, password, delete, list, choose-delete, or cleanup)' ;;
 esac
 
@@ -127,6 +127,11 @@ fi
 
 valid_user "$user" || die "invalid username"
 case "$action" in
+  details)
+    managed "$user" || die 'account is not v6-managed'
+    python3 "$script_dir/account-details.py" ssh "$user" --state-dir "$state_dir"
+    exit 0
+    ;;
   create)
     valid_days "$days" || die "days must be a positive integer"
     managed "$user" && die "account already managed by v6"
@@ -145,7 +150,14 @@ case "$action" in
       userdel -r "$user" || true
       die "account creation failed and was rolled back"
     fi
-    commit "$(jq --arg name "$user" --arg expiry "$expiry" '. + [{name:$name,expiresAt:$expiry,accountType:"password"}]' "$store")"
+    if ! password_token="$(printf '%s' "$password" | python3 "$script_dir/ssh_password_store.py" seal "$user")"; then
+      userdel -r "$user" || true
+      die 'password storage failed; account creation was rolled back'
+    fi
+    if ! updated_record="$(V6_PASSWORD_TOKEN="$password_token" jq --arg name "$user" --arg expiry "$expiry" '. + [{name:$name,expiresAt:$expiry,accountType:"password",passwordCiphertext:env.V6_PASSWORD_TOKEN}]' "$store")" || ! commit "$updated_record"; then
+      userdel -r "$user" || true
+      die 'account record could not be saved; account creation was rolled back'
+    fi
     if ! sync_password_policy; then
       userdel -r "$user" || true
       commit "$(jq --arg name "$user" '[.[] | select(.name != $name)]' "$store")"
@@ -168,7 +180,7 @@ case "$action" in
     printf '%b--------------------------------------------------------------%b\n' "$CYAN" "$NC"
     python3 "$script_dir/account-protocol-details.py" --state-dir "$state_dir" --ip "$slowdns_ip" --ns "$slowdns_ns" --auth password
     printf '%b══════════════════════════════════════════════════════════════%b\n' "$GREEN" "$NC"
-    unset password hash
+    unset password hash password_token updated_record
     ;;
   renew)
     valid_days "$days" || die "days must be a positive integer"
@@ -187,8 +199,14 @@ case "$action" in
     [[ -n "$password" ]] || die 'empty passwords are not allowed'
     sync_password_policy || die 'password-only SSH policy failed; password was not changed'
     hash="$(printf '%s' "$password" | openssl passwd -6 -stdin)"
+    old_hash="$(python3 "$script_dir/ssh_password_store.py" hash "$user")"
     usermod -p "$hash" "$user"
-    unset password hash
+    if ! password_token="$(printf '%s' "$password" | python3 "$script_dir/ssh_password_store.py" seal "$user")" ||
+       ! updated_record="$(V6_PASSWORD_TOKEN="$password_token" jq --arg name "$user" 'map(if .name==$name then .passwordCiphertext=env.V6_PASSWORD_TOKEN else . end)' "$store")" || ! commit "$updated_record"; then
+      usermod -p "$old_hash" "$user" || die 'Password storage failed and login rollback failed; reset this account password as root.'
+      die 'password storage failed; previous login password was restored'
+    fi
+    unset password hash old_hash password_token updated_record
     ;;
   delete)
     managed "$user" || die "account is not v6-managed"

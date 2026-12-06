@@ -70,7 +70,9 @@ Choose your administrator name and a password of 4–256 characters. The install
 
 Open `https://YOUR_DOMAIN:8445` and allow TCP **8445** in your provider firewall. To change the login, run the panel installer with `--reset-password`.
 
-Use **Details** to view account connection information and Xray links, **Edit** to change credentials, and **Renew** to change validity. VLESS/VMess accounts can use an automatically generated UUID or your own UUID. Editing a combined Xray account updates its linked identities together. SSH passwords cannot be recovered from their system hashes; set a new password with Edit.
+Use **Details** to view account connection information and Xray links, **Edit** to change credentials, and **Renew** to change validity. VLESS/VMess accounts can use an automatically generated UUID or your own UUID. Editing a combined Xray account updates its linked identities together.
+
+New or changed SSH passwords are encrypted for administrator viewing in both the panel and menu. Securely back up the SSH account store together with `/etc/frimps-v6/ssh-password.key`; the key is root-only. Older accounts need their password set once before Details can display it. Password changes made outside this manager must also be saved again through Edit. Menu details: SSH **6**, Hysteria **7**, each Xray account section **5** (including combined accounts).
 
 ## Source folders
 
