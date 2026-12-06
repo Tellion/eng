@@ -68,6 +68,10 @@ Choose your administrator name and a password of 4–256 characters. The install
 
 Open `https://YOUR_DOMAIN:8445` and allow TCP **8445** in your provider firewall. To change the login, run the panel installer with `--reset-password`.
 
+## Certificate errors
+
+The installer uses an isolated Certbot 5.10.0 runtime and automatic renewal. If Let’s Encrypt reports a rate limit, wait until its UTC retry time, then rerun the installer. Reinstalling the VPS does not reset this limit. Back up `/etc/letsencrypt` securely before rebuilding so existing certificates, private keys and renewal state can be restored.
+
 ## Source folders
 
 `setup/` installation and routing; `menu/` terminal menus; `protocols/` SSH, SlowDNS, Hysteria and Xray; `panel/` web panel; `maintenance/` health and cleanup; `lib/` shared helpers; `config/` manifests; `gateways/` gateway source code.
