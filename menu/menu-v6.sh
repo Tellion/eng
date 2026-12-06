@@ -71,14 +71,16 @@ account_menu() {
   if [[ $family == ssh ]]; then menu_title 'SSH ACCOUNT MANAGEMENT'; else menu_title 'HYSTERIA 1 ACCOUNT MANAGEMENT'; fi
   item 1 'Create account'; item 2 'Renew account'; item 3 'Delete account'; item 4 'List accounts'
   [[ $family != ssh ]] || item 5 'Change password'
+  [[ $family == ssh ]] || { item 5 'Show default OBFS'; item 6 'Set / change default OBFS'; }
   back_item
   read_option choice || return
   case "$choice" in
-   1) read -r -p 'Username: ' account || return; read -r -p 'Validity (days): ' validity || return; run_action bash "$script_dir/$script" create "$account" "$validity" ;;
+   1) if [[ $family == ssh ]]; then read -r -p 'Username: ' account || return; else account=''; fi; read -r -p 'Validity (days): ' validity || return; run_action bash "$script_dir/$script" create "$account" "$validity" ;;
    2) if pick_account "$store"; then read -r -p 'Validity (days): ' validity || return; run_action bash "$script_dir/$script" renew "$account" "$validity"; fi ;;
    3) if pick_account "$store"; then read -r -p "Delete $account? Type YES: " confirm || return; [[ $confirm != YES ]] || run_action bash "$script_dir/$script" delete "$account"; fi ;;
    4) run_action bash "$script_dir/$script" list ;;
-   5) if [[ $family == ssh ]]; then if pick_account "$store"; then run_action bash "$script_dir/$script" password "$account"; fi; else echo 'Invalid option.'; fi ;;
+   5) if [[ $family == ssh ]]; then if pick_account "$store"; then run_action bash "$script_dir/$script" password "$account"; fi; else run_action bash "$script_dir/$script" obfs; fi ;;
+   6) if [[ $family == hysteria1 ]]; then run_action bash "$script_dir/$script" obfs --interactive; else echo 'Invalid option.'; fi ;;
    0) return ;;
    *) echo 'Invalid option.' ;;
   esac

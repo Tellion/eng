@@ -40,7 +40,7 @@ EOF
 systemctl daemon-reload
 /usr/local/libexec/frimps-v6-hysteria1-render
 if [[ $(jq 'length' "$state_dir/hysteria1-users.json") == 0 ]]; then
-  echo 'Hysteria 1 is ready. Create an account to choose OBFS and auth and open its UDP listener.'
+  echo 'Hysteria 1 is ready. Set the default OBFS, then create an auth account to open its UDP listener.'
 else
   echo 'Hysteria 1 backend UDP 36712 is configured with the saved account credentials.'
 fi

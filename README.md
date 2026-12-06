@@ -52,7 +52,7 @@ VLESS also has encrypted port-80 WebSocket, HTTPUpgrade and XHTTP links labelled
 
 SSH and SlowDNS accounts use your chosen username and password only. Change an SSH password through the SSH accounts menu.
 
-Hysteria asks for **OBFS** and **auth** when you create an account, in both the terminal menu and web panel. Installation does not ask for them. OBFS is shared by the UDP listener: the first account sets it, and later accounts must use that same OBFS while other accounts exist. Each account has its own chosen auth password. Before the first account is created, no Hysteria UDP listener accepts connections. Updates preserve existing credentials.
+Set Hysteria's **default OBFS** in the Hysteria menu (**6: Set / change default OBFS**) or the panel's **Set / change default OBFS** operation. Account creation asks only for auth and validity and displays the saved OBFS afterward. No Hysteria username is required. You can change the default at any time; this restarts the UDP listener, and all clients must use the new OBFS. Account auth and expiry are preserved. Before the first account is created, no Hysteria UDP listener accepts connections. Updates preserve existing credentials.
 
 Menu: `menu` or `newdevs-menu`.
 

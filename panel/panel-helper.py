@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import re
+import secrets
 import socket
 import struct
 import subprocess
@@ -54,9 +55,21 @@ def dispatch(req):
         return run(['/usr/bin/systemctl', 'show', *SERVICES, '--no-pager',
                     '-p', 'Id', '-p', 'LoadState', '-p', 'ActiveState', '-p', 'UnitFileState'])
     protocol = req.get('protocol')
-    if protocol not in PROTOCOLS or action not in ('list', 'create', 'edit', 'details', 'renew', 'delete'):
+    if protocol not in PROTOCOLS or action not in ('list', 'create', 'edit', 'details', 'renew', 'delete', 'obfs', 'show-obfs'):
         raise ValueError('Unsupported protocol or operation')
+    if action in ('obfs', 'show-obfs'):
+        if protocol != 'hysteria1':
+            raise ValueError('OBFS settings apply only to Hysteria')
+        if action == 'show-obfs':
+            return script('hysteria1-accounts.sh', 'obfs')
+        obfs = req.get('obfs', '')
+        if not isinstance(obfs, str) or not 1 <= len(obfs) <= 256 or any(ord(c) < 32 or ord(c) == 127 for c in obfs):
+            raise ValueError('Enter an OBFS password of 1-256 characters without control characters')
+        return script('hysteria1-accounts.sh', 'obfs', '--password-stdin', stdin=obfs + '\n')
     name = req.get('name', '')
+    if protocol == 'hysteria1' and action == 'create' and name == '':
+        # This is a management identifier, not an extra Hysteria credential.
+        name = 'udp-' + secrets.token_hex(6)
     if action != 'list' and (not isinstance(name, str) or not re.fullmatch(r'[a-z0-9_][a-z0-9_-]{0,31}', name)):
         raise ValueError('Use 1-32 lowercase letters, digits, underscores or hyphens')
     days = req.get('days', 30)
@@ -78,10 +91,26 @@ def dispatch(req):
         if user is None:
             raise ValueError('Account not found')
         domain = json.loads((STATE / 'routes.json').read_text())['primaryDomain']
-        output = f'Account: {name}\nProtocol: {protocol}\nHost: {domain}\nExpiry (UTC): {user["expiresAt"]}\n'
+        output = f'Protocol: {protocol}\nHost: {domain}\nExpiry (UTC): {user["expiresAt"]}\n'
         if protocol == 'ssh':
-            return output + ('SSH: 22\nTLS / WSS: 443\nWebSocket: 80, 8080, 8880, 2082, 2086\n'
-                             'SlowDNS: 53/UDP\nPassword: cannot be recovered from its system hash; use Edit to set a new password.\n')
+            try:
+                address = socket.gethostbyname(domain)
+            except OSError:
+                address = 'Use the hostname above'
+            ns = 'Not configured'
+            options = STATE / 'service-options.env'
+            if options.exists():
+                ns = run(['/bin/bash', '-c', 'source "$1"; printf "%s" "${V6_SLOWDNS_NS:-Not configured}"', 'bash', str(options)])
+            public_key = Path('/etc/slowdns/server.pub')
+            key = public_key.read_text().strip() if public_key.exists() else 'Not installed'
+            return (f'Username: {name}\nServer IP: {address}\n' + output +
+                    'Password: cannot be recovered from its system hash; use Edit to set a new password.\n'
+                    'SSH: 22\nDropbear: 143 (local backend)\nSSL / TLS: 443\nSSL / WebSocket: 443\n'
+                    'WebSocket: 80, 8080, 8880, 2082, 2086\nWebSocket path: /\n'
+                    f'TLS SNI: {domain}\nSlowDNS: 53/UDP\nSlowDNS NS: {ns}\nSlowDNS public key: {key}\n'
+                    'SlowDNS SSH login: same SSH username and password\n\n'
+                    f'HTTP payload:\nGET / HTTP/1.1[crlf]Host: {domain}[crlf]Connection: Upgrade[crlf]Upgrade: websocket[crlf][crlf]\n\n'
+                    f'Enhanced payload:\nGET / HTTP/1.1[crlf]Host: bug.com[crlf][crlf]PATCH / HTTP/1.1[crlf]Host: {domain}[crlf]Connection: Upgrade[crlf]Upgrade: websocket[crlf][crlf]\n')
         obfs = run(['/bin/bash', '-c', 'source "$1"; printf "%s" "${V6_HYSTERIA1_OBFS:-}"',
                     'bash', str(STATE / 'service-options.env')])
         return output + f'Ports: 20000-50000 UDP\nAuth: {user["password"]}\nOBFS (shared): {obfs}\n'
@@ -96,10 +125,7 @@ def dispatch(req):
     if action == 'create':
         if not password:
             raise ValueError('Enter the Hysteria auth password')
-        obfs = req.get('obfs', '')
-        if not isinstance(obfs, str) or not 1 <= len(obfs) <= 256 or any(ord(c) < 32 or ord(c) == 127 for c in obfs):
-            raise ValueError('Enter an OBFS password of 1-256 characters without control characters')
-        return script('hysteria1-accounts.sh', action, name, days, '--credentials-stdin', stdin=obfs + '\n' + password + '\n')
+        return script('hysteria1-accounts.sh', action, name, days, '--auth-stdin', stdin=password + '\n')
     return script('hysteria1-accounts.sh', action, name, days, stdin='')
 
 

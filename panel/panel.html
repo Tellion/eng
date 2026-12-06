@@ -15,7 +15,7 @@
   <form id="login" class="card login-card">
     <div class="card-heading"><span class="section-number">01</span><div><h2>Welcome back</h2><p>Sign in to manage this VPS.</p></div></div>
     <label>Administrator name<input id="admin" autocomplete="username" placeholder="Your administrator name" required></label>
-    <label>Password<input id="secret" type="password" autocomplete="current-password" placeholder="Enter your password" required></label>
+    <label>Password<input id="secret" type="text" autocomplete="current-password" placeholder="Enter your password" required></label>
     <label id="otp-field" hidden>Authenticator code<input id="otp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="Six-digit code" disabled></label>
     <button class="button primary">Sign in to workspace <span aria-hidden="true">→</span></button>
     <p class="fine-print">Use your panel login, separate from your VPN accounts.</p>
@@ -48,13 +48,13 @@
 <option value="ssh">SSH protocols</option><option value="hysteria1">Hysteria 1</option><option value="combined">Combined Xray accounts</option><option value="vless">VLESS</option><option value="vmess">VMess</option><option value="trojan">Trojan</option><option value="shadowsocks">Shadowsocks 2022</option>
 </select></label><label id="auth-field" hidden>Account authentication<select id="auth"><option value="ssh">Username and password</option></select></label></div>
         <p id="account-help" class="context-note"></p>
-        <label>Operation<select id="action"><option value="list">List accounts</option><option value="create">Create account</option><option value="details">Account details</option><option value="edit">Edit credentials</option><option value="renew">Renew account</option><option value="delete">Delete account and its identities</option></select></label>
+        <label>Operation<select id="action"><option value="list">List accounts</option><option value="create">Create account</option><option value="details">Account details</option><option value="edit">Edit credentials</option><option value="renew">Renew account</option><option value="delete">Delete account and its identities</option><option value="show-obfs">Show default OBFS</option><option value="obfs">Set / change default OBFS</option></select></label>
         <div class="form-grid"><label id="name-field">Account name<input id="name" maxlength="32" pattern="[a-z0-9_][a-z0-9_-]{0,31}" autocomplete="off" placeholder="e.g. eddy"></label><label id="days-field">Validity (days)<input id="days" type="number" min="1" max="3650" value="30" required></label></div>
         <label id="uuid-mode-field" hidden>UUID choice<select id="uuid-mode"><option value="generate">Generate UUID automatically</option><option value="custom">Use my own UUID</option><option value="keep">Keep existing UUID</option></select></label>
         <label id="uuid-field" hidden>VLESS / VMess UUID<input id="uuid" autocomplete="off" maxlength="36" placeholder="Your chosen UUID"></label>
-<label id="sskey-field" hidden>Shadowsocks 2022 user key<input id="sskey" type="password" autocomplete="new-password" maxlength="24" placeholder="Base64-encoded 16-byte key"></label>
-<label id="obfs-field" hidden>Hysteria OBFS password<input id="obfs" type="password" autocomplete="new-password" maxlength="256" placeholder="Shared OBFS for this UDP server"></label>
-<label id="password-field">Auth / account password<input id="password" type="password" autocomplete="new-password" maxlength="128" placeholder="Set the account auth password"></label>
+<label id="sskey-field" hidden>Shadowsocks 2022 user key<input id="sskey" type="text" autocomplete="new-password" maxlength="24" placeholder="Base64-encoded 16-byte key"></label>
+<label id="obfs-field" hidden>Default Hysteria OBFS<input id="obfs" type="text" autocomplete="off" maxlength="256" placeholder="Used by every account on this UDP server"></label>
+<label id="password-field">Auth / account password<input id="password" type="text" autocomplete="new-password" maxlength="128" placeholder="Set the account auth password"></label>
         <div class="form-footer"><span>Target: <strong id="target-name">This VPS</strong></span><button id="run" class="button primary">Run operation <span aria-hidden="true">→</span></button></div></form>
       </section>
       <aside class="guide-card" aria-label="Account guidance"><span class="eyebrow">QUICK GUIDE</span><h3>A clearer way to manage access.</h3>

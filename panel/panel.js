@@ -60,7 +60,8 @@ function updateFields() {
   byId('auth-field').hidden = true;
   for (const option of byId('action').options) {
     option.hidden = option.disabled = (option.value === 'share' && protocol !== 'certificate') ||
-      (option.value === 'export' && protocol === 'ssh');
+      (option.value === 'export' && protocol === 'ssh') ||
+      (['obfs','show-obfs'].includes(option.value) && protocol !== 'hysteria1');
   }
   if ([...byId('action').options].some(option => option.value === byId('action').value && option.disabled)) byId('action').value = 'list';
   const action = byId('action').value, validity = action === 'create' || action === 'renew';
@@ -75,18 +76,20 @@ function updateFields() {
   }
   for (const [id, protocols] of [['uuid',['vless','vmess','combined']],['sskey',['shadowsocks','combined']],['obfs',['hysteria1']]]) {
     const field = byId(id); if (!field) continue;
-    const needed = credentialAction && protocols.includes(protocol) &&
-      (id !== 'obfs' || !editing) && (id !== 'uuid' || !mode || mode.value === 'custom');
+    const needed = id === 'obfs' ? protocol === 'hysteria1' && action === 'obfs' :
+      credentialAction && protocols.includes(protocol) && (id !== 'uuid' || !mode || mode.value === 'custom');
     byId(id+'-field').hidden = !needed; field.disabled = !needed; field.required = needed && (!editing || id === 'uuid');
     if (!needed) field.value = '';
   }
   const needsPassword = credentialAction && ['ssh','hysteria1','trojan','combined'].includes(protocol);
-  byId('name-field').hidden = action === 'list'; byId('name').required = action !== 'list';
+  const needsName = !['list','obfs','show-obfs'].includes(action) && !(protocol === 'hysteria1' && action === 'create');
+  byId('name-field').hidden = !needsName; byId('name').required = needsName; byId('name').disabled = !needsName;
   byId('days-field').hidden = !validity; byId('days').disabled = !validity;
   byId('password-field').hidden = !needsPassword; byId('password').disabled = !needsPassword;
   byId('password').required = needsPassword && (!editing || ['ssh','hysteria1'].includes(protocol));
   if (!needsPassword) byId('password').value = '';
-  byId('account-help').textContent = group ? 'One password account serves SSH, WebSocket, SSL/TLS and SlowDNS/DNSTT.' : protocol === 'hysteria1' ? 'Enter OBFS and auth when creating an account. OBFS is shared by this UDP server; use its existing value while other accounts exist.' : 'Uses the existing NewDevs account manager for this protocol.';
+  byId('account-help').textContent = group ? 'One password account serves SSH, WebSocket, SSL/TLS and SlowDNS/DNSTT.' : protocol === 'hysteria1' ? 'Set the default OBFS once, then create accounts using only auth and validity. Every new account displays the saved OBFS.' : 'Uses the existing NewDevs account manager for this protocol.';
+  if (action === 'obfs') byId('account-help').textContent = 'This changes OBFS for every Hysteria account and restarts the UDP listener. Update all clients to use the new value.';
   if (editing) byId('account-help').textContent = 'Edit credentials for this existing account. Blank optional fields keep their current values. Use Renew to change validity. Credential updates may disconnect active sessions.';
 }
 function changeAccountSystem() {
@@ -141,10 +144,11 @@ async function operate(data) {
 }
 byId('accounts').onsubmit = event => {
   event.preventDefault();
-  const data={protocol:selectedProtocol(),action:byId('action').value,name:byId('name').value,days:Number(byId('days').value),password:byId('password').disabled ? '' : byId('password').value};
+  const data={protocol:selectedProtocol(),action:byId('action').value,name:byId('name').disabled ? '' : byId('name').value,days:Number(byId('days').value),password:byId('password').disabled ? '' : byId('password').value};
   for (const id of ['uuid','sskey','obfs']) if (byId(id) && !byId(id).disabled) data[id] = byId(id).value;
   if (byId('uuid-mode') && !byId('uuid-mode').disabled) data.uuidMode = byId('uuid-mode').value;
-  if (data.action !== 'list' && !data.name) { byId('message').textContent='Enter an account name.'; return; }
+  if (!['list','obfs','show-obfs'].includes(data.action) && !(data.protocol==='hysteria1'&&data.action==='create') && !data.name) { byId('message').textContent='Enter an account name.'; return; }
+  if (data.action==='obfs' && !confirm('Change OBFS for all Hysteria accounts? The UDP listener will restart, and every client must use the new OBFS.')) return;
   if (data.action==='delete' && !confirm('Delete '+data.name+' from '+data.protocol+' on '+targetName()+'?')) return;
   if (data.action==='export' && !confirm('Display private account credentials from '+targetName()+' on this screen?')) return;
   operate(data);
