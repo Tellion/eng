@@ -2,6 +2,7 @@
 const byId = id => document.getElementById(id);
 let csrf = '', lastOutput = '', busy = false, viewEpoch = 0;
 let centralMode = false, centralUrl = '';
+let uuidContext = '';
 function selectedServer() { return byId('server').value; }
 function targetName() {
   const option = [...byId('server').options].find(item => item.value === selectedServer());
@@ -63,19 +64,30 @@ function updateFields() {
   }
   if ([...byId('action').options].some(option => option.value === byId('action').value && option.disabled)) byId('action').value = 'list';
   const action = byId('action').value, validity = action === 'create' || action === 'renew';
+  const editing = action === 'edit', credentialAction = action === 'create' || editing;
+  const needsUUID = credentialAction && ['vless','vmess','combined'].includes(protocol);
+  const mode = byId('uuid-mode');
+  if (mode) {
+    byId('uuid-mode-field').hidden = !needsUUID; mode.disabled = !needsUUID;
+    for (const option of mode.options) if (option.value === 'keep') option.disabled = option.hidden = !editing;
+    if (uuidContext !== protocol+':'+action) mode.value = editing ? 'keep' : 'generate';
+    uuidContext = protocol+':'+action;
+  }
   for (const [id, protocols] of [['uuid',['vless','vmess','combined']],['sskey',['shadowsocks','combined']],['obfs',['hysteria1']]]) {
     const field = byId(id); if (!field) continue;
-    const needed = action === 'create' && protocols.includes(protocol);
-    byId(id+'-field').hidden = !needed; field.disabled = !needed; field.required = needed;
+    const needed = credentialAction && protocols.includes(protocol) &&
+      (id !== 'obfs' || !editing) && (id !== 'uuid' || !mode || mode.value === 'custom');
+    byId(id+'-field').hidden = !needed; field.disabled = !needed; field.required = needed && (!editing || id === 'uuid');
     if (!needed) field.value = '';
   }
-  const needsPassword = action === 'create' && ['ssh','hysteria1','trojan','combined'].includes(protocol);
+  const needsPassword = credentialAction && ['ssh','hysteria1','trojan','combined'].includes(protocol);
   byId('name-field').hidden = action === 'list'; byId('name').required = action !== 'list';
   byId('days-field').hidden = !validity; byId('days').disabled = !validity;
   byId('password-field').hidden = !needsPassword; byId('password').disabled = !needsPassword;
-  byId('password').required = needsPassword;
+  byId('password').required = needsPassword && (!editing || ['ssh','hysteria1'].includes(protocol));
   if (!needsPassword) byId('password').value = '';
   byId('account-help').textContent = group ? 'One password account serves SSH, WebSocket, SSL/TLS and SlowDNS/DNSTT.' : protocol === 'hysteria1' ? 'Enter OBFS and auth when creating an account. OBFS is shared by this UDP server; use its existing value while other accounts exist.' : 'Uses the existing NewDevs account manager for this protocol.';
+  if (editing) byId('account-help').textContent = 'Edit credentials for this existing account. Blank optional fields keep their current values. Use Renew to change validity. Credential updates may disconnect active sessions.';
 }
 function changeAccountSystem() {
   byId('password').value = ''; if (byId('obfs')) byId('obfs').value=''; viewEpoch++; clearOutput();
@@ -83,7 +95,8 @@ function changeAccountSystem() {
 }
 byId('protocol').onchange = changeAccountSystem;
 byId('auth').onchange = changeAccountSystem;
-byId('action').onchange = updateFields;
+byId('action').onchange = () => { viewEpoch++; clearOutput(); updateFields(); };
+if (byId('uuid-mode')) byId('uuid-mode').onchange = updateFields;
 function signedIn(value) {
   byId('login').hidden = value; byId('workspace').hidden = !value; byId('logout').hidden = !value;
   if (!value) { viewEpoch++; clearOutput(); clearDashboard(); }
@@ -123,12 +136,14 @@ async function operate(data) {
     for (const id of ['run','protocol','auth','action','status','server','refresh-servers','pair-server']) byId(id).disabled=false;
     updateTarget();
     byId('password').value=''; for (const id of ['uuid','sskey','obfs']) if (byId(id)) byId(id).value='';
+    if (['create','edit','renew','delete'].includes(data.action)) refreshDashboard();
   }
 }
 byId('accounts').onsubmit = event => {
   event.preventDefault();
   const data={protocol:selectedProtocol(),action:byId('action').value,name:byId('name').value,days:Number(byId('days').value),password:byId('password').disabled ? '' : byId('password').value};
   for (const id of ['uuid','sskey','obfs']) if (byId(id) && !byId(id).disabled) data[id] = byId(id).value;
+  if (byId('uuid-mode') && !byId('uuid-mode').disabled) data.uuidMode = byId('uuid-mode').value;
   if (data.action !== 'list' && !data.name) { byId('message').textContent='Enter an account name.'; return; }
   if (data.action==='delete' && !confirm('Delete '+data.name+' from '+data.protocol+' on '+targetName()+'?')) return;
   if (data.action==='export' && !confirm('Display private account credentials from '+targetName()+' on this screen?')) return;
@@ -175,9 +190,12 @@ function renderDashboardRows() {
     for(const value of [row.name,row.protocol,row.expiresAt]){const td=document.createElement('td');td.textContent=value;tr.append(td);}
     const status=document.createElement('td'),badge=document.createElement('span');badge.className='state-badge '+(['active','expired','expiring'].includes(row.status)?row.status:'unknown');badge.textContent=row.status;status.append(badge);tr.append(status);
     const actions=document.createElement('td');
-    for(const action of ['renew','delete']){const b=document.createElement('button');b.className='button secondary small';b.textContent=action==='renew'?'Renew':'Delete';b.disabled=busy;b.onclick=()=>{
+    for(const action of ['details','edit','renew','delete']){const b=document.createElement('button');b.className='button secondary small';b.textContent={details:'Details',edit:'Edit',renew:'Renew',delete:'Delete'}[action];b.disabled=busy;b.onclick=()=>{
       if(busy)return;
-      byId('protocol').value=row.protocol;byId('auth').value='ssh';changeAccountSystem();byId('action').value=action;updateFields();byId('name').value=row.name;byId('days').value='30';byId('accounts').scrollIntoView({behavior:'smooth',block:'center'});byId(action==='renew'?'days':'run').focus();
+      const protocol=row.managementProtocol||row.protocol;
+      byId('protocol').value=protocol;byId('auth').value='ssh';changeAccountSystem();byId('action').value=action;updateFields();byId('name').value=row.name;byId('days').value='30';
+      if(action==='details'){operate({protocol,action,name:row.name});byId('output').scrollIntoView({behavior:'smooth',block:'center'});return;}
+      byId('accounts').scrollIntoView({behavior:'smooth',block:'center'});byId(action==='renew'?'days':action==='edit'&&['ssh','hysteria1'].includes(protocol)?'password':'run').focus();
     };actions.append(b);}tr.append(actions);body.append(tr);
   }
   byId('account-count').textContent=rows.length+' of '+dashboardRows.length+' protocol identities shown';

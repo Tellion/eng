@@ -70,6 +70,8 @@ Choose your administrator name and a password of 4–256 characters. The install
 
 Open `https://YOUR_DOMAIN:8445` and allow TCP **8445** in your provider firewall. To change the login, run the panel installer with `--reset-password`.
 
+Use **Details** to view account connection information and Xray links, **Edit** to change credentials, and **Renew** to change validity. VLESS/VMess accounts can use an automatically generated UUID or your own UUID. Editing a combined Xray account updates its linked identities together. SSH passwords cannot be recovered from their system hashes; set a new password with Edit.
+
 ## Source folders
 
 `setup/` installation and routing; `menu/` terminal menus; `protocols/` SSH, SlowDNS, Hysteria and Xray; `panel/` web panel; `maintenance/` health and cleanup; `lib/` shared helpers; `config/` manifests; `gateways/` gateway source code.

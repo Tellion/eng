@@ -42,7 +42,7 @@ def script(name, *args, stdin=''):
 
 
 def dispatch(req):
-    if not isinstance(req, dict) or set(req) - {'protocol', 'action', 'name', 'days', 'password', 'uuid', 'sskey', 'obfs'}:
+    if not isinstance(req, dict) or set(req) - {'protocol', 'action', 'name', 'days', 'password', 'uuid', 'uuidMode', 'sskey', 'obfs'}:
         raise ValueError('Invalid request fields')
     action = req.get('action')
     if action == 'dashboard':
@@ -54,7 +54,7 @@ def dispatch(req):
         return run(['/usr/bin/systemctl', 'show', *SERVICES, '--no-pager',
                     '-p', 'Id', '-p', 'LoadState', '-p', 'ActiveState', '-p', 'UnitFileState'])
     protocol = req.get('protocol')
-    if protocol not in PROTOCOLS or action not in ('list', 'create', 'renew', 'delete'):
+    if protocol not in PROTOCOLS or action not in ('list', 'create', 'edit', 'details', 'renew', 'delete'):
         raise ValueError('Unsupported protocol or operation')
     name = req.get('name', '')
     if action != 'list' and (not isinstance(name, str) or not re.fullmatch(r'[a-z0-9_][a-z0-9_-]{0,31}', name)):
@@ -66,14 +66,33 @@ def dispatch(req):
     if not isinstance(password, str) or len(password) > 128 or any(ord(c) < 32 or ord(c) == 127 for c in password):
         raise ValueError('Invalid password')
     if protocol in XRAY:
-        if action == 'create':
+        if action in ('create', 'edit'):
             credentials = {key: req.get(key, '') for key in ('uuid', 'password', 'sskey')}
+            if 'uuidMode' in req:
+                credentials['uuidMode'] = req['uuidMode']
             return script('xray-accounts.sh', action, protocol, name, days, '--credentials-stdin', stdin=json.dumps(credentials) + '\n')
         return script('xray-accounts.sh', action, protocol, name, days)
+    if action == 'details':
+        store = STATE / ('ssh-users.json' if protocol == 'ssh' else 'hysteria1-users.json')
+        user = next((u for u in json.loads(store.read_text()) if u['name'] == name), None)
+        if user is None:
+            raise ValueError('Account not found')
+        domain = json.loads((STATE / 'routes.json').read_text())['primaryDomain']
+        output = f'Account: {name}\nProtocol: {protocol}\nHost: {domain}\nExpiry (UTC): {user["expiresAt"]}\n'
+        if protocol == 'ssh':
+            return output + ('SSH: 22\nTLS / WSS: 443\nWebSocket: 80, 8080, 8880, 2082, 2086\n'
+                             'SlowDNS: 53/UDP\nPassword: cannot be recovered from its system hash; use Edit to set a new password.\n')
+        obfs = run(['/bin/bash', '-c', 'source "$1"; printf "%s" "${V6_HYSTERIA1_OBFS:-}"',
+                    'bash', str(STATE / 'service-options.env')])
+        return output + f'Ports: 20000-50000 UDP\nAuth: {user["password"]}\nOBFS (shared): {obfs}\n'
     if protocol == 'ssh':
-        if action == 'create' and not password:
+        if action in ('create', 'edit') and not password:
             raise ValueError('Enter the SSH account password')
-        return script('ssh-accounts.sh', action, name, days, stdin=password + '\n')
+        return script('ssh-accounts.sh', 'password' if action == 'edit' else action, name, days, stdin=password + '\n')
+    if action == 'edit':
+        if not password:
+            raise ValueError('Enter the new Hysteria auth password')
+        return script('hysteria1-accounts.sh', 'password', name, stdin=password + '\n')
     if action == 'create':
         if not password:
             raise ValueError('Enter the Hysteria auth password')

@@ -17,7 +17,7 @@ die(){ echo "v6 Hysteria 1: $*" >&2; exit 1; }
 [[ $EUID -eq 0 ]] || die 'run as root'; command -v jq >/dev/null || die 'install jq'
 action="${1:-}"; name="${2:-}"; valid(){ [[ "$1" =~ ^[a-zA-Z0-9._-]{1,64}$ ]]; }; valid_speed(){ [[ "$1" =~ ^[1-9][0-9]{0,5}$ ]]; }; commit(){ local t; t=$(mktemp "$state_dir/.hy1.XXXXXX"); printf '%s\n' "$1" > "$t"; chmod 600 "$t"; mv "$t" "$store"; }
 [[ -f "$store" ]] || die 'run hysteria1-install.sh first'; install -d -m 700 "$clients"
-if [[ $action == create || $action == renew || $action == delete || $action == speed ]]; then
+if [[ $action == create || $action == password || $action == renew || $action == delete || $action == speed ]]; then
   snapshot=$(mktemp "$state_dir/.hy1-transaction.XXXXXX")
   speed_snapshot=$(mktemp "$state_dir/.hy1-speed-transaction.XXXXXX")
   options_snapshot=$(mktemp "$state_dir/.hy1-options-transaction.XXXXXX")
@@ -34,6 +34,13 @@ if [[ ${V6_DELETE_EXPIRED_ONLY:-0} == 1 && ${1:-} == delete ]]; then
   jq -e --arg value "${2:-}" --arg today "$(date -u +%F)" '.[] | select(.name == $value and .expiresAt < $today)' "$store" >/dev/null || exit 0
 fi
 case "$action" in
+ password)
+  jq -e --arg n "$name" '.[]|select(.name==$n)' "$store" >/dev/null || die 'account does not exist'
+  IFS= read -r pass || die 'auth password required'
+  [[ -n "$pass" && ${#pass} -le 128 && ! "$pass" =~ [[:cntrl:]] ]] || die 'auth must be 1-128 characters without control characters'
+  commit "$(V6_ACCOUNT_AUTH="$pass" jq --arg n "$name" 'map(if .name==$n then .password=env.V6_ACCOUNT_AUTH else . end)' "$store")"
+  bash "$script_dir/hysteria1-render.sh"
+  echo 'Hysteria auth updated. Shared OBFS and expiry were preserved.' ;;
  create)
   V6_DOMAIN="${V6_DOMAIN:-$(jq -r '.primaryDomain // empty' "$state_dir/routes.json")}"; [[ "$V6_DOMAIN" =~ ^[A-Za-z0-9.-]+$ ]] || die 'primary domain is missing; run install-v6.sh first'
   days="${3:-}"; valid "$name" || die 'invalid username'; [[ "$days" =~ ^[1-9][0-9]{0,3}$ ]] || die 'invalid days'

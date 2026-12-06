@@ -48,8 +48,9 @@
 <option value="ssh">SSH protocols</option><option value="hysteria1">Hysteria 1</option><option value="combined">Combined Xray accounts</option><option value="vless">VLESS</option><option value="vmess">VMess</option><option value="trojan">Trojan</option><option value="shadowsocks">Shadowsocks 2022</option>
 </select></label><label id="auth-field" hidden>Account authentication<select id="auth"><option value="ssh">Username and password</option></select></label></div>
         <p id="account-help" class="context-note"></p>
-        <label>Operation<select id="action"><option value="list">List accounts</option><option value="create">Create account</option><option value="renew">Renew account</option><option value="delete">Delete account and its identities</option></select></label>
+        <label>Operation<select id="action"><option value="list">List accounts</option><option value="create">Create account</option><option value="details">Account details</option><option value="edit">Edit credentials</option><option value="renew">Renew account</option><option value="delete">Delete account and its identities</option></select></label>
         <div class="form-grid"><label id="name-field">Account name<input id="name" maxlength="32" pattern="[a-z0-9_][a-z0-9_-]{0,31}" autocomplete="off" placeholder="e.g. eddy"></label><label id="days-field">Validity (days)<input id="days" type="number" min="1" max="3650" value="30" required></label></div>
+        <label id="uuid-mode-field" hidden>UUID choice<select id="uuid-mode"><option value="generate">Generate UUID automatically</option><option value="custom">Use my own UUID</option><option value="keep">Keep existing UUID</option></select></label>
         <label id="uuid-field" hidden>VLESS / VMess UUID<input id="uuid" autocomplete="off" maxlength="36" placeholder="Your chosen UUID"></label>
 <label id="sskey-field" hidden>Shadowsocks 2022 user key<input id="sskey" type="password" autocomplete="new-password" maxlength="24" placeholder="Base64-encoded 16-byte key"></label>
 <label id="obfs-field" hidden>Hysteria OBFS password<input id="obfs" type="password" autocomplete="new-password" maxlength="256" placeholder="Shared OBFS for this UDP server"></label>
@@ -58,7 +59,7 @@
       </section>
       <aside class="guide-card" aria-label="Account guidance"><span class="eyebrow">QUICK GUIDE</span><h3>A clearer way to manage access.</h3>
         <div class="guide-item"><span>01</span><div><h4>Choose your account</h4><p>SSH protocols share one section. Use your existing SSH username and password accounts.</p></div></div>
-        <div class="guide-item"><span>02</span><div><h4>Make your change</h4><p>Create, renew or remove accounts using the same ENG tools as your terminal.</p></div></div>
+        <div class="guide-item"><span>02</span><div><h4>Make your change</h4><p>View details, edit credentials, create, renew or remove accounts. Use Renew to change account validity.</p></div></div>
         <div class="guide-item"><span>03</span><div><h4>Keep the details</h4><p>Review operation results before making another change.</p></div></div>
         <div class="privacy-note">SSH passwords cannot be retrieved after creation. Keep your account credentials private.</div>
       </aside>

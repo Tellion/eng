@@ -34,6 +34,7 @@ def overview(state, proc=Path('/proc'), disk='/'):
             except ValueError:
                 days = None
             accounts.append({'name': name[:64], 'protocol': protocol, 'expiresAt': expiry[:10],
+                             'managementProtocol': 'combined' if record.get('combinedId') else protocol,
                              'daysLeft': days, 'status': 'unknown' if days is None else
                              'expired' if days < 0 else 'expiring' if days <= 3 else 'active'})
 

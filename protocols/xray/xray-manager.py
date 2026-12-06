@@ -358,23 +358,34 @@ def combined_list(users):
         yield name, expiry, status
 
 
-def chosen_credentials(protocol, values):
+def chosen_credentials(protocol, values, partial=False):
     if not isinstance(values, dict):
         raise ValueError('Enter account credentials')
     result = {}
     if protocol in ('vless', 'vmess', 'combined'):
-        try:
-            result['uuid'] = str(uuid.UUID(values.get('uuid', '')))
-        except (ValueError, AttributeError, TypeError):
-            raise ValueError('Enter a valid chosen UUID for VLESS/VMess')
+        mode = values.get('uuidMode', 'custom' if values.get('uuid') else 'keep' if partial else 'generate')
+        if mode == 'generate':
+            result['uuid'] = str(uuid.uuid4())
+        elif mode == 'custom':
+            try:
+                result['uuid'] = str(uuid.UUID(values.get('uuid', '')))
+            except (ValueError, AttributeError, TypeError):
+                raise ValueError('Enter a valid chosen UUID for VLESS/VMess')
+        elif mode != 'keep' or not partial:
+            raise ValueError('Choose generated or custom UUID')
     if protocol in ('trojan', 'combined'):
         password = values.get('password', '')
-        if not isinstance(password, str) or not 1 <= len(password) <= 128 or any(ord(c) < 32 or ord(c) == 127 for c in password):
+        if not password and partial:
+            pass
+        elif not isinstance(password, str) or not 1 <= len(password) <= 128 or any(ord(c) < 32 or ord(c) == 127 for c in password):
             raise ValueError('Enter a Trojan password of 1-128 characters without control characters')
-        result['password'] = password
+        else:
+            result['password'] = password
     if protocol in ('shadowsocks', 'combined'):
         key = values.get('sskey', '')
         try:
+            if not key and partial:
+                return result
             if not isinstance(key, str) or len(base64.b64decode(key, validate=True)) != 16:
                 raise ValueError()
         except (ValueError, TypeError):
@@ -450,6 +461,8 @@ def combined_links(settings, users, name):
 
 
 def change(state, binary, protocol, action, name='', days=30, credentials=None):
+    if action == 'edit':
+        return edit_account(state, binary, protocol, name, credentials)
     if action == 'create' and credentials is not None:
         credentials = chosen_credentials(protocol, credentials)
     if protocol == 'combined':
@@ -471,6 +484,8 @@ def change(state, binary, protocol, action, name='', days=30, credentials=None):
                 raise ValueError('This name belongs to a combined Xray account')
             if matches:
                 raise ValueError('Account already exists; renew it or delete it first')
+            if protocol in ('vless', 'vmess') and credentials and any(u.get('uuid') == credentials.get('uuid') for u in rows):
+                raise ValueError('UUID already belongs to another account')
             rows.append(new_account(protocol, name, expiry, credentials=credentials))
         else:
             if not matches:
@@ -491,6 +506,55 @@ def change(state, binary, protocol, action, name='', days=30, credentials=None):
     commit_users(state, binary, old, users)
 
 
+def edit_account(state, binary, protocol, name, values):
+    credentials = chosen_credentials(protocol, values, partial=True)
+    if not credentials:
+        raise ValueError('Enter a new credential or choose Generate UUID; use Renew to change validity')
+    old = accounts_at(state)
+    users = copy.deepcopy(old)
+    if protocol == 'combined':
+        groups, _ = combined_rows(users, name)
+        if any(len(group) != 1 for group in groups.values()):
+            raise ValueError('A complete combined account is required')
+    else:
+        rows = [u for u in users[protocol] if u['name'] == name]
+        if not rows:
+            raise ValueError('Account not found')
+        if any(u.get('combinedId') for u in rows):
+            raise ValueError('Edit this account through Combined Xray accounts')
+        groups = {protocol: rows}
+    for p, rows in groups.items():
+        for user in rows:
+            if p in ('vless', 'vmess') and 'uuid' in credentials:
+                if any(u['name'] != name and u.get('uuid') == credentials['uuid'] for u in users[p]):
+                    raise ValueError('UUID already belongs to another account')
+                user['uuid'] = credentials['uuid']
+            elif p == 'trojan' and 'password' in credentials:
+                user['password'] = credentials['password']
+            elif p == 'shadowsocks' and 'sskey' in credentials:
+                user['password'] = credentials['sskey']
+    commit_users(state, binary, old, users)
+
+
+def account_details(state, protocol, name):
+    users = accounts_at(state)
+    if protocol == 'combined':
+        groups, _ = combined_rows(users, name)
+    else:
+        groups = {protocol: [u for u in users[protocol] if u['name'] == name]}
+    if any(len(group) != 1 for group in groups.values()):
+        raise ValueError('Account not found or incomplete')
+    settings = load(state / 'xray-settings.json')
+    parts = []
+    for p, group in groups.items():
+        user = group[0]
+        parts.extend([p.upper(), 'Account: ' + user['name'], 'Expiry (UTC): ' + user['expiresAt'],
+                      'Status: ' + ('active' if active(user) else 'expired'),
+                      ('UUID: ' + user['uuid']) if p in ('vless', 'vmess') else ('Password / user key: ' + user['password']),
+                      display_links(settings, p, user), ''])
+    return '\n'.join(parts)
+
+
 @contextlib.contextmanager
 def locked(state, account_operation=False):
     import fcntl
@@ -506,7 +570,7 @@ def locked(state, account_operation=False):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('action', choices=['init', 'render', 'decorate', 'metadata', 'create', 'renew', 'delete', 'list', 'links', 'cleanup', 'reality-address'])
+    parser.add_argument('action', choices=['init', 'render', 'decorate', 'metadata', 'create', 'edit', 'details', 'renew', 'delete', 'list', 'links', 'cleanup', 'reality-address'])
     parser.add_argument('protocol', nargs='?', choices=(*PROTOCOLS, 'combined'), default='vless')
     parser.add_argument('name', nargs='?', default='')
     parser.add_argument('days', nargs='?', type=int, default=30)
@@ -519,24 +583,27 @@ def main():
     parser.add_argument('--enable-vless-encryption', action='store_true', help='Add modern encrypted VLESS routes on port 80, retaining existing links')
     args = parser.parse_args()
     credentials = None
-    if args.action == 'create':
+    if args.action in ('create', 'edit'):
         if args.credentials_stdin:
             credentials = json.loads(sys.stdin.readline(4096))
         else:
             credentials = {}
             if args.protocol in ('vless', 'vmess', 'combined'):
-                credentials['uuid'] = input('Chosen VLESS/VMess UUID: ').strip()
+                value = input('VLESS/VMess UUID (blank: ' + ('keep existing' if args.action == 'edit' else 'generate') + '): ').strip()
+                credentials['uuid'] = value
+                credentials['uuidMode'] = 'custom' if value else 'keep' if args.action == 'edit' else 'generate'
             if args.protocol in ('trojan', 'combined'):
                 credentials['password'] = getpass.getpass('Chosen Trojan password: ')
             if args.protocol in ('shadowsocks', 'combined'):
                 credentials['sskey'] = getpass.getpass('Chosen Shadowsocks base64 16-byte user key: ')
-        credentials = chosen_credentials(args.protocol, credentials)
     if os.geteuid() != 0:
         parser.error('run as root')
     state = Path(os.environ.get('V6_STATE_DIR', '/etc/frimps-v6'))
     state.mkdir(mode=0o700, parents=True, exist_ok=True)
     with locked(state, args.action not in ('init', 'render', 'decorate', 'metadata')):
-        if args.action == 'init':
+        if args.action == 'details':
+            print(account_details(state, args.protocol, args.name))
+        elif args.action == 'init':
             if not (state / 'xray-settings.json').exists():
                 primary = hostname(load(state / 'routes.json')['primaryDomain'])
                 domain = hostname(args.domain or primary)
@@ -614,6 +681,8 @@ def main():
         else:
             change(state, args.binary, args.protocol, args.action, args.name, args.days, credentials)
             print('Xray account update applied. Existing Xray sessions were disconnected.')
+            if args.action in ('create', 'edit'):
+                print(account_details(state, args.protocol, args.name))
 
 
 if __name__ == '__main__':
