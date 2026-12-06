@@ -56,12 +56,7 @@ server { listen 80 default_server; server_name $domain; root /var/www/eng-acme; 
 EOF
  ln -sfn /etc/nginx/sites-available/default /etc/nginx/sites-enabled/default
  nginx -t; systemctl restart nginx
- if ! /opt/newdevs-certbot/bin/certbot certonly --non-interactive --agree-tos --register-unsafely-without-email --webroot -w /var/www/eng-acme --cert-name "$domain" -d "$domain"; then
-  echo 'Certificate issuance failed. Read the ACME error above or /var/log/letsencrypt/letsencrypt.log.' >&2
-  echo 'If rate limited, wait until the reported UTC retry time. Reinstalling does not reset the limit.' >&2
-  echo 'Preserve /etc/letsencrypt when rebuilding to reuse certificates and renewal state.' >&2
-  exit 1
- fi
+ certbot certonly --non-interactive --agree-tos --register-unsafely-without-email --webroot -w /var/www/eng-acme --cert-name "$domain" -d "$domain"
 fi
 export V6_CERT_FILE="$cert" V6_KEY_FILE="$key"
 bash "$dir/install-go-toolchain.sh"

@@ -31,8 +31,7 @@ eng_install_dependencies() {
  fi
  apt-get install -y --no-install-recommends ca-certificates curl git jq openssl unzip tar \
   nftables iproute2 cron logrotate nginx haproxy dropbear-bin openssh-server python3 \
-  certbot python3-venv cmake build-essential dnsutils util-linux procps passwd tzdata || return
- bash "${dir:?Installer directory is required}/install-certbot.sh" || return
+  certbot cmake build-essential dnsutils util-linux procps passwd tzdata || return
  if [[ $ENG_OS_ID == ubuntu && $ENG_OS_VERSION == 22.04 ]]; then
   bash "${dir:?Installer directory is required}/install-nginx-ubuntu.sh" || return
  fi
