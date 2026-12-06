@@ -1,6 +1,6 @@
 # NewDevs Multi Script
 
-Use an amd64 VPS running systemd; run as root. The installer asks for your server domain, SlowDNS domain and optional web panel login.
+Use an amd64 VPS running systemd; run as root. The installer asks for your server domain, SlowDNS domain, ZeroSSL account email and optional web panel login.
 
 | Operating system | Validation |
 |---|---|
@@ -27,6 +27,8 @@ bash ./install-frimps.sh
 ```
 
 Point your server domain to the VPS IP and delegate the SlowDNS domain with an NS record before installation.
+
+Certificates use ZeroSSL's free ACME service with automatic renewal. Enter your own email when prompted (or set `V6_ZEROSSL_EMAIL`). Registration credentials are kept in a root-only file and reused. An existing Let's Encrypt certificate is replaced with ZeroSSL on the next installer run; certificate paths stay the same. Securely back up `/etc/letsencrypt` and `/etc/frimps-v6/zerossl-account.json` before rebuilding the VPS.
 
 ## Protocols and ports
 

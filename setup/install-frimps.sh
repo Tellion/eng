@@ -56,8 +56,8 @@ server { listen 80 default_server; server_name $domain; root /var/www/eng-acme; 
 EOF
  ln -sfn /etc/nginx/sites-available/default /etc/nginx/sites-enabled/default
  nginx -t; systemctl restart nginx
- certbot certonly --non-interactive --agree-tos --register-unsafely-without-email --webroot -w /var/www/eng-acme --cert-name "$domain" -d "$domain"
 fi
+python3 "$dir/zerossl-certificate.py" "$domain"
 export V6_CERT_FILE="$cert" V6_KEY_FILE="$key"
 bash "$dir/install-go-toolchain.sh"
 export PATH="/opt/frimps-go-1.27.4/bin:$PATH"
